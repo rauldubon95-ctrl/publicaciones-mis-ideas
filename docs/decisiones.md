@@ -126,3 +126,41 @@ las más instructivas.
 - **Decisión:** mantener el modelo actual; revisar cuando haya más preguntas y retroalimentación real.
   Además, el extractor de respuestas acepta ahora el formato OpenAI (`choices[0].message.content`) y
   descarta el razonamiento, para que un cambio futuro no deje el chat en blanco.
+
+### 17. La retroalimentación del asistente es una oferta, no una condición
+- **Contexto:** para mejorar el asistente hacen falta ejemplos reales, pero el aviso prometía que
+  las preguntas no se guardan.
+- **Decisión:** dos niveles. 👍/👎 solo suma un contador anónimo. Guardar la pregunta y la respuesta
+  requiere una casilla marcada por la persona, sin premarcar, verificada en el servidor y en el
+  Worker; se guarda con la versión del aviso aceptada (prueba del consentimiento), sin IP ni
+  identidad, con caducidad (180 días), con redacción automática de correos/teléfonos y con un
+  código para borrarlo al instante.
+- **Consecuencia:** menos datos que con un registro «por defecto» y un mecanismo de revocación
+  inmediato. A cambio, solo llegan ejemplos de quien quiere colaborar (hay sesgo de muestra).
+
+### 18. Las IP y los correos no se guardan en claro: huellas con clave y plazos que se cumplen
+- **Contexto:** los límites de uso y los registros de seguridad necesitan una clave por visitante
+  (su IP) o por comprador (su correo), pero no hace falta conservar ese dato en claro.
+- **Decisión:** una única función `huella()` (HMAC con un secreto del servidor, separada por
+  «dominio» de uso) para todo lo que necesite un seudónimo; y una limpieza (`limpiarDatosVencidos`)
+  desde el cron diario y de forma oportunista, de modo que el plazo se cumpla aunque el cron falle.
+- **Lección:** un hash sin clave de una IPv4 se invierte probando las 2³² posibilidades; y un
+  plazo de conservación escrito en un comentario no es un plazo hasta que algo lo ejecuta.
+  Conviene *comprobar que alguien llama* a la limpieza, no solo que existe.
+
+### 19. La URL del Worker no tiene valor de respaldo en el código
+- **Contexto:** cinco archivos llevaban una URL fija por si faltaba la variable de entorno.
+- **Decisión:** un solo ayudante (`lib/workerUrl.ts`) que lee únicamente la variable; si falta,
+  cada función degrada con un aviso claro (el chat dice «no disponible»; la sincronización
+  devuelve false; el chequeo de salud marca el Worker como caído). Una página de administración
+  muestra qué variables existen (solo ✔/✘, nunca valores).
+- **Consecuencia:** el repositorio público no lleva ningún identificador de la infraestructura, y
+  una variable ausente se ve en seguida en lugar de quedar tapada por un valor por defecto.
+
+### 20. El aviso de privacidad se escribe desde la ley y se coloca donde se recogen los datos
+- **Contexto:** el aviso era un texto general y los formularios no lo mencionaban.
+- **Decisión:** reescribirlo con el contenido mínimo que pide la ley (finalidades, plazos,
+  derechos y cómo ejercerlos, proveedores y transferencia fuera del país, cookies, brechas), en
+  lenguaje corto y claro, y poner un aviso breve con enlace en cada formulario.
+- **Consecuencia:** más texto que mantener y una versión (`AVISO_VERSION`) que hay que subir al
+  cambiarlo. Sigue siendo un borrador hasta que lo revise una persona profesional del derecho.

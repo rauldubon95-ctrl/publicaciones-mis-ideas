@@ -58,7 +58,8 @@ un proyecto desarrollado con asistencia de IA. Para reportar un problema, ver
 - Detección de intentos de manipulación del modelo (*prompt injection*) antes de llegar a él.
 - Corpus restringido por lista blanca; el contenido de pago nunca se indexa.
 - Límites de uso, con un canal de acceso ampliado para el autor mediante tokens de vida corta.
-- No se guarda el texto de las preguntas.
+- No se guarda el texto de las preguntas, salvo que la persona acepte de forma expresa colaborar
+  con una (aporte): se verifica en el servidor y en el Worker, caduca y se borra con un código.
 
 ### Cadena de suministro
 - Instalaciones reproducibles desde el archivo de bloqueo (`npm ci`).
@@ -78,7 +79,9 @@ un proyecto desarrollado con asistencia de IA. Para reportar un problema, ver
   *control* que reproduce la configuración anterior (donde el ataque sí funcionaba).
 
 ### Privacidad
-- Direcciones IP de eventos de seguridad: solo en forma cifrada.
+- Las IP y los correos que sirven para limitar abusos se guardan solo como huellas con clave
+  secreta, con plazos cortos de conservación y una limpieza que se ejecuta a diario.
+- Cada formulario que recoge datos informa para qué se usan y enlaza al aviso de privacidad.
 - Avisos de privacidad y términos publicados en el sitio (borradores pendientes de
   revisión legal profesional).
 

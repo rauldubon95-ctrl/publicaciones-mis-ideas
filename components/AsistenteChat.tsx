@@ -1,7 +1,9 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useId } from "react";
 import { usePathname } from "next/navigation";
+import Link from "next/link";
+import { AVISO_VERSION, LIMITES_APORTE, RETENCION_APORTES_DIAS } from "@/lib/privacidadConfig";
 
 // Mapea la ruta actual del sitio al contexto que se envía al Worker.
 // El Worker valida el valor contra su propia whitelist server-side, así
@@ -15,6 +17,9 @@ function contextoDesdeRuta(pathname: string | null): ContextoAgente {
   return "general";
 }
 
+type Valoracion = "util" | "no_util";
+type EstadoAporte = "oculto" | "abierto" | "enviando" | "enviado" | "error";
+
 interface Mensaje {
   rol: "usuario" | "asistente";
   texto: string;
@@ -22,6 +27,15 @@ interface Mensaje {
   error?: boolean;
   confianza?: "alta" | "media" | "baja";
   advertencia?: string;
+  // Retroalimentación (solo respuestas reales del asistente)
+  pregunta?: string;            // la pregunta que originó esta respuesta
+  contexto?: ContextoAgente;
+  valor?: Valoracion;           // 👍 / 👎 (contador anónimo, sin texto)
+  aporte?: EstadoAporte;        // oferta de colaborar (requiere consentimiento expreso)
+  acepto?: boolean;             // casilla de consentimiento (nunca premarcada)
+  comentario?: string;
+  codigo?: string;              // código para borrar el aporte
+  errorAporte?: string;
 }
 
 export default function AsistenteChat() {
@@ -100,6 +114,8 @@ export default function AsistenteChat() {
             fuentes: data.fuentes,
             confianza: data.confianza,
             advertencia: data.advertencia,
+            pregunta: texto,
+            contexto: contextoDesdeRuta(pathname),
           },
         ]);
         if (!data.esPremium && typeof data.restantes === "number") {
@@ -113,6 +129,55 @@ export default function AsistenteChat() {
       ]);
     } finally {
       setCargando(false);
+    }
+  }
+
+  function actualizarMensaje(i: number, cambios: Partial<Mensaje>) {
+    setMensajes((prev) => prev.map((m, idx) => (idx === i ? { ...m, ...cambios } : m)));
+  }
+
+  // 👍/👎: solo suma un contador anónimo. No viaja ni se guarda ningún texto.
+  async function valorar(i: number, valor: Valoracion) {
+    actualizarMensaje(i, { valor, aporte: "oculto" });
+    try {
+      await fetch("/api/chat/feedback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ accion: "valorar", valor }),
+      });
+    } catch {
+      // La valoración es un extra: si falla no se molesta a la persona.
+    }
+  }
+
+  // Guardar pregunta y respuesta SOLO si la persona marcó la casilla.
+  async function enviarAporte(i: number) {
+    const m = mensajes[i];
+    if (!m || !m.acepto || !m.valor || !m.pregunta) return; // sin consentimiento no se envía nada
+    actualizarMensaje(i, { aporte: "enviando", errorAporte: undefined });
+    try {
+      const res = await fetch("/api/chat/feedback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          accion: "aporte",
+          acepto: true,
+          avisoVersion: AVISO_VERSION,
+          valor: m.valor,
+          contexto: m.contexto ?? "general",
+          pregunta: m.pregunta,
+          respuesta: m.texto,
+          comentario: (m.comentario ?? "").trim(),
+        }),
+      });
+      const data = (await res.json()) as { codigo?: string; error?: string };
+      if (res.ok && data.codigo) {
+        actualizarMensaje(i, { aporte: "enviado", codigo: data.codigo, comentario: "" });
+      } else {
+        actualizarMensaje(i, { aporte: "error", errorAporte: data.error ?? "No se pudo guardar el aporte." });
+      }
+    } catch {
+      actualizarMensaje(i, { aporte: "error", errorAporte: "No se pudo conectar. No se guardó nada." });
     }
   }
 
@@ -187,7 +252,7 @@ export default function AsistenteChat() {
           <div
             role="log"
             aria-label="Conversación con el asistente"
-            className="flex-1 overflow-y-auto p-4 space-y-3 max-h-80 min-h-[200px]"
+            className="flex-1 overflow-y-auto p-4 space-y-3 max-h-[min(30rem,60vh)] min-h-[200px]"
           >
             {mensajes.length === 0 && (
               <div className="text-center text-zinc-500 text-xs mt-4 px-4">
@@ -230,6 +295,14 @@ export default function AsistenteChat() {
                         </p>
                       )}
                     </div>
+                  )}
+                  {m.rol === "asistente" && !m.error && m.confianza !== undefined && m.pregunta && (
+                    <RetroalimentacionMensaje
+                      mensaje={m}
+                      onValorar={(v) => valorar(i, v)}
+                      onCambios={(c) => actualizarMensaje(i, c)}
+                      onEnviar={() => enviarAporte(i)}
+                    />
                   )}
                 </div>
               </div>
@@ -285,5 +358,163 @@ export default function AsistenteChat() {
         </div>
       )}
     </aside>
+  );
+}
+
+// ── Retroalimentación de una respuesta ───────────────────────────────────────
+// 1) ¿Te sirvió? 👍 👎  → solo un contador anónimo.
+// 2) Después, una OFERTA (no una condición) de colaborar: si la persona acepta de
+//    forma expresa, se guarda esa pregunta y esa respuesta para revisarlas. La
+//    casilla viene sin marcar y, sin marcarla, el botón de enviar no se activa.
+function RetroalimentacionMensaje({
+  mensaje,
+  onValorar,
+  onCambios,
+  onEnviar,
+}: {
+  mensaje: Mensaje;
+  onValorar: (v: Valoracion) => void;
+  onCambios: (c: Partial<Mensaje>) => void;
+  onEnviar: () => void;
+}) {
+  const [copiado, setCopiado] = useState(false);
+  const estado = mensaje.aporte ?? "oculto";
+  const idCasilla = useId();
+
+  async function copiar() {
+    if (!mensaje.codigo) return;
+    try {
+      await navigator.clipboard.writeText(mensaje.codigo);
+      setCopiado(true);
+      setTimeout(() => setCopiado(false), 2000);
+    } catch {
+      /* si el navegador no deja copiar, la persona puede seleccionar el código */
+    }
+  }
+
+  return (
+    <div className="mt-1.5 border-t border-zinc-200 pt-1.5 text-xs text-zinc-600">
+      {!mensaje.valor ? (
+        <div className="flex items-center gap-2">
+          <span>¿Te sirvió esta respuesta?</span>
+          <button
+            type="button"
+            onClick={() => onValorar("util")}
+            className="min-h-8 min-w-8 rounded-md border border-zinc-300 bg-white px-2 hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-zinc-500"
+            aria-label="Sí, me sirvió"
+          >
+            <span aria-hidden="true">👍</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onValorar("no_util")}
+            className="min-h-8 min-w-8 rounded-md border border-zinc-300 bg-white px-2 hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-zinc-500"
+            aria-label="No me sirvió"
+          >
+            <span aria-hidden="true">👎</span>
+          </button>
+        </div>
+      ) : (
+        <p role="status">Gracias por tu valoración.</p>
+      )}
+
+      {mensaje.valor && estado === "oculto" && (
+        <button
+          type="button"
+          onClick={() => onCambios({ aporte: "abierto" })}
+          className="mt-1 underline underline-offset-2 hover:text-zinc-900 focus-visible:outline-2 focus-visible:outline-zinc-500"
+        >
+          ¿Quieres ayudar a mejorar el asistente?
+        </button>
+      )}
+
+      {(estado === "abierto" || estado === "enviando" || estado === "error") && (
+        <form
+          className="mt-2 space-y-2 rounded-lg border border-zinc-300 bg-white p-2.5"
+          onSubmit={(e) => {
+            e.preventDefault();
+            onEnviar();
+          }}
+        >
+          <p className="font-medium text-zinc-800">Ayúdame a mejorar el asistente</p>
+          <p>
+            Si aceptas, guardo <strong>esta pregunta y esta respuesta</strong> (y tu comentario, si escribes uno)
+            para revisarlas yo mismo. <strong>No guardo tu nombre, correo ni IP.</strong> Se borran solas a los{" "}
+            {RETENCION_APORTES_DIAS} días, o antes si lo pides con un código que recibirás. No se usan para
+            entrenar modelos ni se comparten. Si no aceptas, no se guarda nada.
+          </p>
+          <p>Por favor, no escribas datos personales tuyos ni de otras personas.</p>
+          <label className="block">
+            <span className="block text-zinc-700">Comentario (opcional)</span>
+            <textarea
+              value={mensaje.comentario ?? ""}
+              onChange={(e) => onCambios({ comentario: e.target.value })}
+              maxLength={LIMITES_APORTE.comentario}
+              rows={2}
+              className="mt-0.5 w-full resize-none rounded-md border border-zinc-300 px-2 py-1 text-xs focus-visible:outline-2 focus-visible:outline-zinc-500"
+              placeholder="¿Qué faltó o qué estuvo mal?"
+            />
+          </label>
+          <div className="flex items-start gap-2">
+            <input
+              id={idCasilla}
+              type="checkbox"
+              checked={mensaje.acepto === true}
+              onChange={(e) => onCambios({ acepto: e.target.checked })}
+              className="mt-0.5 h-4 w-4 shrink-0"
+            />
+            <label htmlFor={idCasilla} className="text-zinc-800">
+              Sí, acepto que se guarden esta pregunta y esta respuesta con ese fin. Puedo borrarlas cuando quiera.{" "}
+              <Link href="/privacidad" target="_blank" rel="noopener" className="underline underline-offset-2">
+                Aviso de privacidad
+              </Link>
+            </label>
+          </div>
+          {mensaje.errorAporte && (
+            <p role="alert" className="text-red-700">
+              {mensaje.errorAporte}
+            </p>
+          )}
+          <div className="flex gap-2">
+            <button
+              type="submit"
+              disabled={!mensaje.acepto || estado === "enviando"}
+              className="min-h-8 rounded-md bg-zinc-900 px-3 text-white hover:bg-zinc-700 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-500"
+            >
+              {estado === "enviando" ? "Enviando…" : "Enviar aporte"}
+            </button>
+            <button
+              type="button"
+              onClick={() => onCambios({ aporte: "oculto", acepto: false, comentario: "", errorAporte: undefined })}
+              className="min-h-8 rounded-md border border-zinc-300 px-3 hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-zinc-500"
+            >
+              No, gracias
+            </button>
+          </div>
+        </form>
+      )}
+
+      {estado === "enviado" && mensaje.codigo && (
+        <div role="status" className="mt-2 space-y-1.5 rounded-lg border border-green-300 bg-green-50 p-2.5 text-green-900">
+          <p className="font-medium">Gracias. Tu aporte quedó guardado.</p>
+          <p>
+            Tu código para borrarlo cuando quieras:{" "}
+            <code className="rounded bg-white px-1.5 py-0.5 font-mono text-sm tracking-wider select-all">
+              {mensaje.codigo}
+            </code>{" "}
+            <button type="button" onClick={copiar} className="underline underline-offset-2">
+              {copiado ? "Copiado" : "Copiar"}
+            </button>
+          </p>
+          <p>
+            Guárdalo ahora: no sé quién eres, así que sin el código no podré encontrar tu aporte. Lo borras en{" "}
+            <Link href="/privacidad#borrar-aporte" target="_blank" rel="noopener" className="underline underline-offset-2">
+              la página de privacidad
+            </Link>
+            .
+          </p>
+        </div>
+      )}
+    </div>
   );
 }

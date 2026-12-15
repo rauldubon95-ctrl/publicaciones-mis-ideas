@@ -9,15 +9,7 @@
 import { prisma } from "@/lib/prisma";
 import { conTimeout, fetchConTimeout } from "@/lib/timeout";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
-
-const WORKER_URL = (() => {
-  const url = process.env.WORKER_URL;
-  if (!url) {
-    console.warn("[healthChecks] WORKER_URL no configurada — usando fallback hardcoded. Configúrala en Vercel.");
-    return "https://sociologia.raul-dubon95.workers.dev";
-  }
-  return url;
-})();
+import { workerUrl } from "@/lib/workerUrl";
 
 export interface EstadoDependencia {
   ok: boolean;
@@ -54,7 +46,9 @@ export async function chequearDependencias(): Promise<ChequeoSalud> {
     // Worker de IA: GET a /telemetria sin auth → responde 401 (reachable). No
     // ejecuta trabajo. Cualquier respuesta HTTP = el Worker está vivo.
     medir(async () => {
-      await fetchConTimeout(`${WORKER_URL}/telemetria`, { method: "GET" }, 5000);
+      const base = workerUrl();
+      if (!base) throw new Error("WORKER_URL no está configurada");
+      await fetchConTimeout(`${base}/telemetria`, { method: "GET" }, 5000);
     }),
     // Storage: listar buckets con el service role (operación barata).
     medir(async () => {

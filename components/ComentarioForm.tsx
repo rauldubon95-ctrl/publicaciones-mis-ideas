@@ -1,6 +1,7 @@
 "use client";
 import { useId, useState } from "react";
 import type { ComentarioArbol } from "@/app/api/comentarios/route";
+import AvisoRecoleccion from "./AvisoRecoleccion";
 
 export default function ComentarioForm({
   publicacionId,
@@ -92,6 +93,7 @@ export default function ComentarioForm({
       <p id={`${uid}-ayuda`} className="text-[11px] text-zinc-500">
         Máximo 1000 caracteres · No se permiten enlaces externos
       </p>
+      <AvisoRecoleccion finalidad="comentario" className="text-[11px] text-zinc-500" />
     </form>
   );
 }

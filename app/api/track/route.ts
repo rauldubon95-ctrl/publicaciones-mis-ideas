@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createHash } from "crypto";
+import { huella } from "@/lib/huella";
 import { prisma } from "@/lib/prisma";
 import { checkRateLimitDb, getIp } from "@/lib/security";
 
@@ -16,9 +16,10 @@ function detectarDispositivo(ua: string): string {
   return "computadora";
 }
 
-// Hash de IP para deduplicación sin guardar la IP real (privacidad)
-function hashIp(ip: string, contenidoId: string): string {
-  return createHash("sha256").update(`${ip}:${contenidoId}`).digest("hex").slice(0, 32);
+// Huella de IP (con clave secreta) solo para no contar dos veces la misma vista en
+// 4 horas. No se guarda la IP real y la huella se borra a las 24 horas.
+function hashIp(ip: string, contenidoId: string): Promise<string> {
+  return huella(ip, `vista:${contenidoId}`, 32);
 }
 
 // Ventana de deduplicación: misma IP + mismo contenido dentro de 4 horas = 1 vista
@@ -55,7 +56,7 @@ export async function POST(req: NextRequest) {
     const pais = req.headers.get("x-vercel-ip-country") ?? null;
     const ua = req.headers.get("user-agent") ?? "";
     const dispositivo = detectarDispositivo(ua);
-    const ipHash = hashIp(ip, contenidoId);
+    const ipHash = await hashIp(ip, contenidoId);
     const hace4h = new Date(Date.now() - VENTANA_MS);
 
     if (tipo === "publicacion") {

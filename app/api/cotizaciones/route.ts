@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { huella } from "@/lib/huella";
 import {
   checkRateLimitDb,
   registrarEvento,
@@ -10,15 +11,9 @@ import {
 const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,255}\.[^\s@]{2,}$/;
 const HONEYPOT_FIELD = "website";
 
+// Huella con clave secreta: sirve para detectar abuso, no para saber quién es. Se borra a los 30 días.
 function hashIp(ip: string): Promise<string> {
-  return crypto.subtle
-    .digest("SHA-256", new TextEncoder().encode(ip + ":cotizacion"))
-    .then((buf) =>
-      Array.from(new Uint8Array(buf))
-        .map((b) => b.toString(16).padStart(2, "0"))
-        .join("")
-        .slice(0, 32)
-    );
+  return huella(ip, "cotizacion", 32);
 }
 
 export async function POST(req: NextRequest) {

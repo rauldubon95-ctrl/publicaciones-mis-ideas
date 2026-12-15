@@ -41,4 +41,9 @@ index_name = "sociologia-embeddings"
 binding = "VECTORIZE_FRAG"
 index_name = "sociologia-fragmentos"
 
+# Limpieza diaria de los aportes del asistente vencidos (la retención máxima que
+# promete el aviso de privacidad se cumple con esta tarea, aunque nadie use el chat).
+[triggers]
+crons = ["23 5 * * *"]
+
 # deploy trigger: 2026-05-25

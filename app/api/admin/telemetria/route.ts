@@ -3,14 +3,17 @@ import { isAdminAuthorized } from "@/lib/adminAuth";
 import { createHmac } from "crypto";
 import { d1SyncSecret } from "@/lib/secrets";
 import { fetchConTimeout } from "@/lib/timeout";
-
-// H3: URL del Worker leída de env var para no exponer el usuario de Cloudflare en el código.
-const WORKER_URL = process.env.WORKER_URL ?? "https://sociologia.raul-dubon95.workers.dev";
+import { workerUrl } from "@/lib/workerUrl";
 
 export async function GET() {
   const authorized = await isAdminAuthorized();
   if (!authorized) {
     return NextResponse.json({ error: "No autorizado" }, { status: 401 });
+  }
+
+  const base = workerUrl();
+  if (!base) {
+    return NextResponse.json({ error: "WORKER_URL no está configurada en el servidor" }, { status: 503 });
   }
 
   const secret = d1SyncSecret();
@@ -21,7 +24,7 @@ export async function GET() {
   const token = createHmac("sha256", secret).update("telemetria-v1").digest("hex");
 
   try {
-    const res = await fetchConTimeout(`${WORKER_URL}/telemetria`, {
+    const res = await fetchConTimeout(`${base}/telemetria`, {
       headers: { "X-Sync-Token": token },
       next: { revalidate: 60 },
     }, 8_000);

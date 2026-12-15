@@ -63,6 +63,7 @@ Plantilla completa en [`.env.example`](.env.example).
 | Pagos | `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET`, `PAYPAL_ENV`, `PAYPAL_WEBHOOK_ID` |
 | Correo | `RESEND_API_KEY`, `FROM_EMAIL`, `ADMIN_EMAIL` |
 | Operación | `NEXT_PUBLIC_APP_URL`, `HEALTH_TOKEN`, `CRON_SECRET` |
+| Aviso de privacidad (opcionales) | `PRIVACIDAD_DOMICILIO`, `PRIVACIDAD_TELEFONO` |
 
 `SESSION_SIGNING_SECRET` y `D1_SYNC_SECRET` deben tener **el mismo valor en Vercel y en el
 Worker**: son dos almacenes de secretos independientes y configurar uno no propaga al otro.
@@ -160,6 +161,22 @@ fallo del código.
     pendiente) hasta «completo». El índice vectorial nuevo es `VECTORIZE_FRAG`.
 29. `extraerRespuestaIA` acepta `{response}` y el formato OpenAI (`choices[0].message.content`) y
     descarta `<think>`. Al cambiar de modelo, pruébalo antes con el banco de evaluación.
+
+### Datos personales y privacidad
+30. **Nunca se guarda texto de una conversación con el asistente sin consentimiento expreso.** 👍/👎 solo
+    suma un contador anónimo; guardar pregunta y respuesta (aporte) exige `acepto === true`, comprobado
+    en `app/api/chat/feedback/route.ts` **y** en `workers/sociologia/src/feedback.ts`. Se guarda con la
+    versión del aviso aceptada. Sin IP ni identidad; caduca (`RETENCION_APORTES_DIAS`, en dos sitios que
+    deben coincidir); se borra con un código. Los aportes son solo para revisión humana.
+31. **Ninguna IP ni correo en claro en tablas o claves.** Usa `huella()` (`lib/huella.ts`, HMAC con
+    secreto). Todo dato con plazo de conservación debe tener quien lo borre: `limpiarDatosVencidos()`
+    (cron diario + oportunista). Comprueba que *alguien la llama*.
+32. **`AVISO_VERSION` (`lib/privacidadConfig.ts`) se sube cuando cambia algo sustancial en `/privacidad`.**
+    Todo formulario nuevo que recoja datos personales lleva `<AvisoRecoleccion />`. Los textos legales
+    siguen siendo borradores (regla 14). Detalle en [`docs/privacidad-y-datos.md`](docs/privacidad-y-datos.md).
+33. **`WORKER_URL` solo viene de la variable de entorno** (`lib/workerUrl.ts`); no hay URL de respaldo en el
+    código. Sin ella el asistente responde «no disponible». `/admin/configuracion` muestra qué variables
+    existen (solo ✔/✘, nunca valores).
 
 ## 6. Comandos
 

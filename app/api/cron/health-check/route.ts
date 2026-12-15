@@ -20,6 +20,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { safeCompare } from "@/lib/auth";
 import { chequearDependencias } from "@/lib/healthChecks";
 import { enviarAlertaSalud } from "@/lib/resend";
+import { limpiarDatosVencidos } from "@/lib/security";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -30,6 +31,10 @@ export async function GET(req: NextRequest) {
   if (!secret || !auth || !safeCompare(auth, `Bearer ${secret}`)) {
     return NextResponse.json({ error: "No autorizado" }, { status: 401 });
   }
+
+  // Mantenimiento diario: borra datos cuyo plazo de conservación venció (IPs, eventos).
+  // Va primero y no depende del resultado de los chequeos.
+  await limpiarDatosVencidos();
 
   const checks = await chequearDependencias();
 

@@ -17,6 +17,13 @@ import { HistoricalAnalysisSkill } from "./skills/historical-analysis";
 import { PoliticalAnalysisSkill } from "./skills/political-analysis";
 import { handleSyncRequest } from "./sync";
 import { CHAT_MODEL } from "./config";
+import {
+  handleValoracion,
+  handleAporte,
+  handleBorrarAporte,
+  handleAportesAdmin,
+  purgarAportesVencidos,
+} from "./feedback";
 
 const skillRegistry = new SkillRegistry();
 skillRegistry.register(new SociologicalAnalysisSkill());
@@ -32,6 +39,11 @@ const ORIGENES_PERMITIDOS = [
 ];
 
 export default {
+  // Limpieza diaria: borra los aportes cuyo plazo de conservación ya venció.
+  async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
+    ctx.waitUntil(purgarAportesVencidos(env));
+  },
+
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const origin = request.headers.get("Origin") ?? "";
     const allowedOrigin = ORIGENES_PERMITIDOS.includes(origin) ? origin : null;
@@ -55,6 +67,11 @@ export default {
       return handleTelemetriaRequest(request, env, CORS);
     }
 
+    // ── Aportes del asistente (administración, autenticado) ──
+    if (pathname === "/aportes" || pathname.endsWith("/aportes")) {
+      return handleAportesAdmin(request, env, CORS);
+    }
+
     if (request.method !== "POST") {
       return resp({ error: "Método no permitido" }, 405, CORS);
     }
@@ -67,6 +84,17 @@ export default {
     // ── Admin: generación de embeddings (Phase 3) ────────────
     if (pathname === "/embed" || pathname.endsWith("/embed")) {
       return handleEmbedRequest(request, env);
+    }
+
+    // ── Retroalimentación: valoración anónima y aportes con consentimiento ──
+    if (pathname === "/feedback/aporte" || pathname.endsWith("/feedback/aporte")) {
+      return handleAporte(request, env, CORS);
+    }
+    if (pathname === "/feedback/borrar" || pathname.endsWith("/feedback/borrar")) {
+      return handleBorrarAporte(request, env, CORS);
+    }
+    if (pathname === "/feedback" || pathname.endsWith("/feedback")) {
+      return handleValoracion(request, env, CORS);
     }
 
     // ── Skill: análisis académico estructurado ───────────────

@@ -1,19 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { fetchConTimeout } from "@/lib/timeout";
 import { checkRateLimitDb, getIp, registrarEvento } from "@/lib/security";
+import { workerUrl } from "@/lib/workerUrl";
 
 // Proxy server-side al Worker de IA. El frontend llama a /api/chat en vez de
 // contactar al Worker directamente, evitando exponer la URL del Worker en el
 // JavaScript del cliente.
-
-const WORKER_URL = (() => {
-  const url = process.env.WORKER_URL;
-  if (!url) {
-    console.warn("[chat-proxy] WORKER_URL no configurada — usando fallback hardcoded. Configúrala en Vercel.");
-    return "https://sociologia.raul-dubon95.workers.dev";
-  }
-  return url;
-})();
 
 // Contextos válidos que el Worker acepta (whitelist idéntica a la del Worker).
 const CONTEXTOS_VALIDOS = new Set([
@@ -26,6 +18,16 @@ const CONTEXTOS_VALIDOS = new Set([
 
 export async function POST(req: NextRequest) {
   const ip = getIp(req);
+
+  // Sin WORKER_URL no hay a quién enviar la pregunta: se avisa con claridad.
+  const base = workerUrl();
+  if (!base) {
+    console.error("[chat-proxy] WORKER_URL no está configurada");
+    return NextResponse.json(
+      { error: "El asistente no está disponible por ahora." },
+      { status: 503 }
+    );
+  }
 
   // Rate limit: 30 peticiones por minuto por IP (fail-close — crítico para IA).
   const rl = await checkRateLimitDb(ip, "/api/chat", {
@@ -93,7 +95,7 @@ export async function POST(req: NextRequest) {
 
   try {
     const workerRes = await fetchConTimeout(
-      WORKER_URL,
+      base,
       {
         method: "POST",
         headers: workerHeaders,
