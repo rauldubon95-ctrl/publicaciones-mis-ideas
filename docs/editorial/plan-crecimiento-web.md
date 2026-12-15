@@ -156,7 +156,7 @@ Con eso convertimos este menú en un plan priorizado con metas medibles.
 
 ### 5.4 Retención y monetización
 
-13. **Membresía recurrente** (ya en CLAUDE.md §18). 🔴 · ingresos recurrentes.
+13. **Membresía recurrente** (ver «Hoja de ruta» en `docs/arquitectura.md`). 🔴 · ingresos recurrentes.
     Suscripción que desbloquee biblioteca members-only + asistente sin
     límite. Convierte lectores fieles en ingreso estable (MRR).
 14. **Lead magnet gratuito.** 🟡. Un PDF/guía fuerte a cambio del email.

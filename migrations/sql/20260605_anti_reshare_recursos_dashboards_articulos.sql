@@ -13,10 +13,10 @@
 --
 -- NO se añaden políticas RLS. Las tablas siguen con RLS habilitado y 0 políticas
 -- (anon/authenticated sin acceso vía PostgREST), preservando el cierre de C1 de
--- la auditoría (docs/auditoria-seguridad-2026-06-02.md §18). La app accede vía
+-- la auditoría de seguridad de esa fecha. La app accede vía
 -- Prisma (conexión directa), no la anon key.
 --
--- Ya aplicada en Supabase (proyecto yjgkhqapqiezvsrqoynl) vía migración
+-- Ya aplicada en Supabase vía migración
 -- `anti_reshare_recursos_dashboards_articulos`. Se versiona aquí para trazabilidad.
 
 -- Artículos premium: solo caduca la LECTURA.

@@ -51,11 +51,10 @@ export const EMBEDDING_MODEL = "@cf/baai/bge-m3" as Parameters<Ai["run"]>[0];
 // ─────────────────────────────────────────────────────────────
 // Lista blanca del corpus del asistente (sesión 41 — seguridad jurídica).
 //
-// PROBLEMA: la tabla `documentos` mezcla 43 artículos propios
-// (tipo='publicacion') con 545 textos de terceros (tipo='articulo'), muchos
-// con copyright vigente e incluso bajados de bibliotecas piratas (Anna's
-// Archive, z-lib, Scribd). El asistente los citaba y parafraseaba en público
-// → exposición real por derechos de autor.
+// PROBLEMA: la tabla `documentos` mezcla artículos propios (tipo='publicacion')
+// con textos de terceros (tipo='articulo') cuyo estatus de derechos de autor
+// no está verificado. Un asistente público que los cite o parafrasee crea una
+// exposición por derechos de autor.
 //
 // DECISIÓN (opt-in, no opt-out): el asistente SOLO puede recuperar contenido
 // propio o expresamente verificado como de uso libre. Es más seguro permitir
@@ -64,8 +63,7 @@ export const EMBEDDING_MODEL = "@cf/baai/bge-m3" as Parameters<Ai["run"]>[0];
 // - `tipo='publicacion'` (los artículos del sitio, del autor) entra SIEMPRE.
 // - CORPUS_ALLOWLIST_IDS: ids sueltos de `documentos` verificados como propios
 //   o de uso libre (dominio público comprobado, normativa oficial, acceso
-//   abierto con licencia revisada). Crece a medida que se audita el corpus
-//   (ver docs/inventario-corpus-derechos.md).
+//   abierto con licencia revisada). Crece a medida que se audita el corpus.
 //
 // Todo lo demás queda FUERA del alcance del asistente aunque siga en la base.
 export const CORPUS_ALLOWLIST_IDS: number[] = [
@@ -114,11 +112,9 @@ export const CORPUS_ALLOWLIST_IDS: number[] = [
   1261, // Brevísima relación de la destrucción de las Indias (Las Casas, 1552)
   1267, // Cartas de relación de Pedro de Alvarado (s. XVI)
 
-  // Pendiente de revisar por item antes de sumar (ver
-  // docs/inventario-corpus-derechos.md §6): artículos académicos con nombre
-  // autor-año (probable acceso abierto, pero podría colarse algún capítulo de
-  // libro — revisar uno por uno); documentos de consultoría/ONG (§5, decidir
-  // propio vs cliente).
+  // Pendiente de revisar por item antes de sumar: artículos académicos
+  // (probable acceso abierto, pero puede haber capítulos de libro: revisar uno
+  // por uno) y documentos de consultoría (decidir si son propios o de cliente).
 ];
 
 // Cláusula SQL reutilizable que restringe una consulta sobre `documentos` al

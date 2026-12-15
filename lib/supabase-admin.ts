@@ -39,8 +39,7 @@ export async function eliminarImagen(url: string): Promise<void> {
 // Descarga un objeto del bucket usando el service role, a partir de su URL
 // pública (o de su path interno). Permite que los endpoints /descargar reenvíen
 // el archivo sin entregar nunca la URL pública del bucket al cliente, de modo
-// que un comprador no pueda recompartir un enlace permanente. Ver H1 en
-// docs/auditoria-seguridad-2026-06-02.md.
+// que un comprador no pueda recompartir un enlace permanente.
 export async function descargarDesdeBucket(
   bucket: string,
   urlOrPath: string

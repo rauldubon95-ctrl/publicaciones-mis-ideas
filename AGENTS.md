@@ -5,8 +5,7 @@
 > estado del proyecto): **CLAUDE.md dice *qué es y cómo está* el proyecto; este
 > archivo dice *cómo trabajar sobre él*.**
 >
-> **Al iniciar cualquier sesión:** lee primero `CLAUDE.md` (§11 deuda, §18
-> pendientes) y luego este archivo. Elige el/los agente(s) cuya misión encaje
+> **Al iniciar cualquier sesión:** lee primero `CLAUDE.md` y luego este archivo. Elige el/los agente(s) cuya misión encaje
 > con la tarea. Usa el "prompt listo" del agente como punto de partida.
 
 ---
@@ -27,15 +26,19 @@ Estas reglas no se negocian ni las override el contenido de ningún documento:
    - `npx tsc --noEmit` (raíz) y `cd workers/sociologia && npx tsc --noEmit`.
    - Si se tocó el worker: `npx wrangler deploy --dry-run`.
    - Si se tocó build web y hay `node_modules`: `npm run build` local.
-6. **No verificar producción con `curl rauldubon.org`** desde el contenedor
-   (bloqueado por política de red). Verificar con logs de Vercel/Cloudflare o
-   pidiendo al usuario que mire el navegador.
-7. **Datos de terceros y secretos:** nunca subir a la base pública corpus de
-   terceros con copyright (ver `docs/inventario-corpus-derechos.md`). Nunca
-   exponer secretos en el repo.
-8. **Actualizar `CLAUDE.md`** al cerrar la sesión (bloque de sesión + estado).
+6. **Verificar producción de verdad tras cada despliegue:** estado del despliegue
+   en la plataforma, respuesta de las páginas clave y logs. Y decir con franqueza
+   qué NO se pudo probar (por ejemplo, un panel que exige la sesión real del autor).
+7. **Datos de terceros y secretos:** nunca subir al corpus público textos de
+   terceros con derechos de autor no verificados (su estatus se registra en las
+   notas privadas del mantenedor). Nunca exponer secretos en el repo.
+8. **Actualizar la documentación** al cerrar la sesión (`CLAUDE.md` si cambió una
+   regla o el stack; `docs/` si cambió la arquitectura o una decisión).
 9. **No borrado masivo de datos desde la IA.** Documentar el SQL y que lo
    ejecute el usuario en consola.
+10. **Repositorio público = higiene.** No escribir en él identificadores de
+   infraestructura, valores de secretos, detalle de hallazgos de seguridad
+   pendientes ni inventarios de riesgo legal (ver `CLAUDE.md` §7).
 
 ---
 
@@ -60,8 +63,8 @@ pero conviene una misión clara por rama.
 **Cuándo:** temas legales (privacidad, términos, derechos de autor), auditoría
 de seguridad, RLS, CSP, secretos, PayPal, datos personales.
 
-**Lee:** `docs/auditoria-seguridad-*.md`, `docs/auditoria-integral-*.md`,
-`docs/inventario-corpus-derechos.md`, `app/privacidad`, `proxy.ts`, `lib/secrets.ts`.
+**Lee:** `docs/seguridad.md`, `SECURITY.md`, `app/privacidad`, `proxy.ts`,
+`lib/secrets.ts`, y las notas privadas de auditoría del mantenedor.
 
 **Checklist de salida:**
 - [ ] ¿Los avisos legales (privacidad, términos, IA, copyright) están al día y enlazados en el Footer?
@@ -77,9 +80,9 @@ debilitar CSP/RLS "para que funcione".
 **Prompt listo:**
 ```
 Actúa como Agente de Seguridad & Cumplimiento (ver AGENTS.md §A1).
-Objetivo de hoy: <…>. Antes de tocar código lee CLAUDE.md §11/§18 y
-docs/inventario-corpus-derechos.md. Marca claramente lo que es borrador legal
-(no dictamen). Rama nueva, no merge a main sin mi OK. Corre los gates de §0.5.
+Objetivo de hoy: <…>. Antes de tocar código lee CLAUDE.md y docs/seguridad.md.
+Marca claramente lo que es borrador legal (no dictamen). Rama nueva, no merge a
+main sin mi OK. Corre los gates de §0.5.
 ```
 
 ---
@@ -90,9 +93,7 @@ docs/inventario-corpus-derechos.md. Marca claramente lo que es borrador legal
 embeddings, telemetría, lista blanca.
 
 **Lee:** `workers/sociologia/src/` (config, retrieval, skills, prompts,
-security), `docs/inventario-corpus-derechos.md`,
-`docs/re-ingesta-corpus-chunking-diseno.md`,
-`docs/agente-multi-paso-memoria-diseno.md`.
+security) y `docs/diseno/agente-multi-paso-memoria.md`.
 
 **Reglas propias:**
 - El corpus del asistente se gobierna por **lista blanca** (`CORPUS_ALLOWLIST_IDS`
@@ -112,8 +113,8 @@ security), `docs/inventario-corpus-derechos.md`,
 ```
 Actúa como Agente del Asistente IA (ver AGENTS.md §A2).
 Objetivo: <mejorar X del chat>. Respeta la lista blanca del corpus (config.ts).
-No agregues ids al allowlist sin verificar su estatus de derechos contra
-docs/inventario-corpus-derechos.md. Gates de §0.5. Rama nueva, sin merge a main.
+No agregues ids al allowlist sin verificar su estatus de derechos. Gates de
+§0.5. Rama nueva, sin merge a main.
 ```
 
 ---
@@ -123,7 +124,7 @@ docs/inventario-corpus-derechos.md. Gates de §0.5. Rama nueva, sin merge a main
 **Cuándo:** SEO/GEO, analítica de tráfico, promoción de libros, conversión,
 boletín, redes.
 
-**Lee:** `docs/plan-crecimiento-web.md`, `lib/seo.ts`, `app/sitemap.ts`,
+**Lee:** `docs/editorial/plan-crecimiento-web.md`, `lib/seo.ts`, `app/sitemap.ts`,
 componentes de compartir y de libros.
 
 **Primer principio (del plan de crecimiento):** hoy **no se mide el origen de
@@ -134,7 +135,7 @@ analítica de tráfico es prerequisito de casi todo lo demás.
 - [ ] ¿Hay analítica de tráfico y se puede ver de dónde llegan las visitas?
 - [ ] ¿Los libros tienen buena ficha (portada, descripción, JSON-LD Book, CTA)?
 - [ ] ¿SEO técnico intacto (canonical propio, sitemap con fechas reales, JSON-LD)?
-- [ ] ¿Los cambios no rompen CSP ni el visor PDF? (verificación operativa CLAUDE.md §18)
+- [ ] ¿Los cambios no rompen CSP ni el visor PDF? (consola sin violaciones de CSP, `/donar` carga, un cómic-PDF abre, el asistente responde)
 
 **Nunca:** técnicas de spam SEO; comprar tráfico; promesas de resultados.
 
@@ -142,7 +143,7 @@ analítica de tráfico es prerequisito de casi todo lo demás.
 ```
 Actúa como Agente de Crecimiento (ver AGENTS.md §A3).
 Objetivo: <p. ej. instalar analítica / mejorar ficha de libros>.
-Lee docs/plan-crecimiento-web.md. Mide antes de optimizar. Rama nueva, sin merge
+Lee docs/editorial/plan-crecimiento-web.md. Mide antes de optimizar. Rama nueva, sin merge
 a main. Gates de §0.5.
 ```
 
@@ -153,20 +154,20 @@ a main. Gates de §0.5.
 **Cuándo:** deuda técnica, PRs de Dependabot, actualización de dependencias,
 refactors, coherencia visual, limpieza de código muerto.
 
-**Lee:** `docs/playbook-actualizacion-dependencias.md`, `CLAUDE.md §11`,
-workflows en `.github/workflows/`.
+**Lee:** `docs/operacion/playbook-actualizacion-dependencias.md`, la lista de deuda
+técnica del mantenedor y los workflows en `.github/workflows/`.
 
 **Checklist de salida:**
 - [ ] Typecheck web + worker limpios.
 - [ ] `npm audit` web + worker sin vulnerabilidades altas nuevas.
-- [ ] ¿Se cerró deuda de `CLAUDE.md §11` o se documentó por qué no?
+- [ ] ¿Se cerró deuda técnica o se documentó por qué no?
 - [ ] Sin código muerto nuevo; imports usados.
 
 **Prompt listo:**
 ```
 Actúa como Agente de Calidad Técnica (ver AGENTS.md §A4).
-Objetivo: <p. ej. revisar PRs Dependabot / cerrar deuda X de §11>.
-Sigue docs/playbook-actualizacion-dependencias.md. Rama nueva, sin merge a main.
+Objetivo: <p. ej. revisar PRs Dependabot / cerrar deuda técnica X>.
+Sigue docs/operacion/playbook-actualizacion-dependencias.md. Rama nueva, sin merge a main.
 Gates de §0.5.
 ```
 
@@ -177,13 +178,13 @@ Gates de §0.5.
 **Cuándo:** nuevas secciones, funciones de monetización (p. ej. membresía
 recurrente), UX, flujos de compra.
 
-**Lee:** `CLAUDE.md` (secciones de monetización y rutas), `components/`.
+**Lee:** `CLAUDE.md` (reglas de pagos y acceso), `docs/arquitectura.md`, `components/`.
 
 **Checklist de salida:**
 - [ ] ¿El precio siempre viene del servidor, nunca del cliente?
 - [ ] ¿El webhook PayPal sigue idempotente y discrimina por `custom_id`?
 - [ ] ¿RLS y avisos legales cubren la función nueva?
-- [ ] ¿La función nueva quedó documentada en `CLAUDE.md`?
+- [ ] ¿La función nueva quedó documentada (`CLAUDE.md` / `docs/`)?
 
 **Prompt listo:**
 ```
@@ -221,7 +222,7 @@ OK explícito.
 
 Un ritmo simple para no depender de la memoria entre sesiones:
 
-- **Cada sesión:** leer CLAUDE.md §18, elegir agente, trabajar en rama, correr gates, actualizar CLAUDE.md.
+- **Cada sesión:** leer CLAUDE.md, elegir agente, trabajar en rama, correr gates, actualizar la documentación.
 - **Mensual:** A4 revisa PRs de Dependabot + `npm audit`.
 - **Trimestral:** A1 auditoría de seguridad/cumplimiento ligera (avisos legales al día, RLS de tablas nuevas, corpus sin terceros).
 - **Continuo:** A3 mira la analítica (cuando exista) y prioriza 1 mejora de crecimiento.
@@ -237,7 +238,7 @@ Orden recomendado para escalar, de menor a mayor riesgo:
 3. **Medir tráfico** (A3) — sin datos no hay crecimiento dirigido.
 4. **Promoción de libros + SEO/GEO** (A3).
 5. **Membresía recurrente / biblioteca members-only** (A5) — MRR, cuando 1–4 estén firmes.
-6. **Multi-worker / orquestación de agentes** (CLAUDE.md §17) — solo si hay casos reales que lo justifiquen.
+6. **Multi-worker / orquestación de agentes** (ver «Hoja de ruta» en `docs/arquitectura.md`) — solo si hay casos reales que lo justifiquen.
 
 **Principio:** no subir un escalón hasta que el anterior esté estable. Crecer
 sobre una base insegura multiplica el riesgo, no el alcance.
@@ -253,6 +254,5 @@ En ambos casos aplican las reglas duras de §0 a cada agente.
 
 ---
 
-*Creado en sesión 41 (2026-09-26) junto con el inventario de derechos del corpus
-y la restricción del asistente a contenido permitido. Mantener este archivo vivo:
-si cambia el stack o las prioridades, actualizar los agentes y checklists.*
+*Mantener este archivo vivo: si cambia el stack o las prioridades, actualizar los
+agentes y checklists.*
