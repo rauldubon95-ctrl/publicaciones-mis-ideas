@@ -2,6 +2,13 @@
 import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { toSlug } from "@/lib/utils";
+import SelectorSerie, {
+  construirAsignacion,
+  validarSerie,
+  valorInicialSerie,
+  type SerieOpcion,
+  type ValorSerie,
+} from "@/components/SelectorSerie";
 
 interface Categoria { id: string; nombre: string }
 
@@ -19,10 +26,15 @@ interface Props {
     esPremium?: boolean;
     precioCentavos?: number | null;
     resumenPublico?: string | null;
+    serieId?: string | null;
+    serieEtiqueta?: string | null;
+    serieSeccion?: string | null;
   };
+  /** Series existentes, para el selector. Vacío = el selector solo ofrece crear una. */
+  series?: SerieOpcion[];
 }
 
-export default function PublicacionForm({ categorias, publicacion }: Props) {
+export default function PublicacionForm({ categorias, publicacion, series = [] }: Props) {
   const router = useRouter();
   const esEdicion = !!publicacion;
 
@@ -44,6 +56,22 @@ export default function PublicacionForm({ categorias, publicacion }: Props) {
   const [resumenPublico, setResumenPublico] = useState(
     publicacion?.resumenPublico ?? ""
   );
+  // Serie: solo se manda al servidor si el autor tocó el bloque; así, guardar
+  // una corrección de ortografía nunca cambia el lugar del texto en su serie.
+  const [serieValor, setSerieValor] = useState<ValorSerie>(() =>
+    valorInicialSerie(
+      series,
+      publicacion
+        ? {
+            id: publicacion.id,
+            serieId: publicacion.serieId ?? null,
+            serieEtiqueta: publicacion.serieEtiqueta ?? null,
+            serieSeccion: publicacion.serieSeccion ?? null,
+          }
+        : undefined,
+    ),
+  );
+  const [serieTocada, setSerieTocada] = useState(false);
   const [estado, setEstado] = useState<"idle" | "guardando" | "error">("idle");
   const [errorMsg, setErrorMsg] = useState("");
   const [notificando, setNotificando] = useState(false);
@@ -88,8 +116,15 @@ export default function PublicacionForm({ categorias, publicacion }: Props) {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    setEstado("guardando");
     setErrorMsg("");
+
+    const errorSerie = serieTocada ? validarSerie(serieValor) : null;
+    if (errorSerie) {
+      setErrorMsg(errorSerie);
+      setEstado("error");
+      return;
+    }
+    setEstado("guardando");
 
     const etiquetas = etiquetasText
       .split(",")
@@ -122,6 +157,8 @@ export default function PublicacionForm({ categorias, publicacion }: Props) {
           esPremium,
           precioCentavos,
           resumenPublico: esPremium ? resumenPublico.trim() || null : null,
+          // undefined desaparece del JSON → el servidor no toca la serie.
+          serie: serieTocada ? construirAsignacion(serieValor) : undefined,
         }),
       });
 
@@ -311,6 +348,18 @@ export default function PublicacionForm({ categorias, publicacion }: Props) {
           </label>
         </div>
       </div>
+
+      {/* ─── Serie: el autor decide si este texto es independiente o parte de una ─── */}
+      <SelectorSerie
+        series={series}
+        valor={serieValor}
+        onChange={(v) => {
+          setSerieValor(v);
+          setSerieTocada(true);
+        }}
+        tituloTexto={titulo}
+        idActual={publicacion?.id}
+      />
 
       {/* ─── Monetización: artículo premium ──────────────────────────── */}
       <div className="border border-amber-200 bg-amber-50/40 rounded-xl p-5 space-y-4">

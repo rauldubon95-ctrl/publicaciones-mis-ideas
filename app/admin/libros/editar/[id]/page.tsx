@@ -1,5 +1,6 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { isAdminAuthorized } from "@/lib/adminAuth";
 import LibroForm from "@/components/LibroForm";
 import Link from "next/link";
 import type { Metadata } from "next";
@@ -10,6 +11,10 @@ export const metadata: Metadata = { title: "Editar libro | Admin" };
 interface Props { params: Promise<{ id: string }> }
 
 export default async function EditarLibroPage({ params }: Props) {
+  // El proxy solo comprueba la firma de la cookie; aquí se confirma además que
+  // la sesión no esté revocada antes de leer la base de datos.
+  if (!(await isAdminAuthorized())) redirect("/admin/login");
+
   const { id } = await params;
   const libro = await prisma.libro.findUnique({ where: { id } });
   if (!libro) notFound();

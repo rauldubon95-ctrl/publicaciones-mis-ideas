@@ -1,5 +1,7 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { isAdminAuthorized } from "@/lib/adminAuth";
+import { listarOpcionesSerie } from "@/lib/seriesAdmin";
 import PublicacionForm from "@/components/PublicacionForm";
 import Link from "next/link";
 import type { Metadata } from "next";
@@ -10,13 +12,18 @@ export const metadata: Metadata = { title: "Editar publicación | Admin" };
 interface Props { params: Promise<{ id: string }> }
 
 export default async function EditarPage({ params }: Props) {
+  // El proxy solo comprueba la firma de la cookie; aquí se confirma además que
+  // la sesión no esté revocada antes de leer la base de datos.
+  if (!(await isAdminAuthorized())) redirect("/admin/login");
+
   const { id } = await params;
-  const [publicacion, categorias] = await Promise.all([
+  const [publicacion, categorias, series] = await Promise.all([
     prisma.publicacion.findUnique({
       where: { id },
       include: { etiquetas: { include: { etiqueta: true } } },
     }),
     prisma.categoria.findMany({ orderBy: { nombre: "asc" } }),
+    listarOpcionesSerie().catch(() => []),
   ]);
 
   if (!publicacion) notFound();
@@ -29,7 +36,7 @@ export default async function EditarPage({ params }: Props) {
         <span className="text-gray-600">Editar</span>
       </nav>
       <h1 className="text-2xl font-bold text-gray-900 mb-8">Editar publicación</h1>
-      <PublicacionForm categorias={categorias} publicacion={publicacion} />
+      <PublicacionForm categorias={categorias} publicacion={publicacion} series={series} />
     </div>
   );
 }

@@ -28,6 +28,17 @@ model Publicacion {
   categoriaId String?
   categoria   Categoria? @relation(fields: [categoriaId], references: [id])
 
+  // Serie a la que pertenece (sesión 46). Un texto está en UNA serie o en
+  // ninguna; lo decide el autor desde el editor, nunca se asigna solo.
+  // serieOrden: posición dentro de la serie (solo se usa para ordenar).
+  // serieEtiqueta: rótulo propio ("Parte IV") si la numeración no es correlativa.
+  // serieSeccion: agrupador opcional ("Parte II · Máscara…").
+  serieId       String?
+  serie         Serie?  @relation(fields: [serieId], references: [id], onDelete: SetNull)
+  serieOrden    Int?
+  serieEtiqueta String?
+  serieSeccion  String?
+
   etiquetas   PublicacionEtiqueta[]
   comentarios   Comentario[]
   reacciones    Reaccion[]
@@ -37,6 +48,29 @@ model Publicacion {
   pedidos       PedidoContenido[]
 
   @@index([categoriaId])
+  @@index([serieId, serieOrden])
+}
+
+// Series (sesión 46): textos escritos para leerse en orden (libros por
+// capítulos, trilogías, investigaciones en partes). Antes vivían fijas en
+// lib/series.ts; ahora se crean y ordenan desde /admin/series y desde el
+// editor de cada artículo. Borrar una serie NO borra los artículos: quedan
+// independientes (onDelete: SetNull).
+model Serie {
+  id            String   @id @default(cuid())
+  slug          String   @unique
+  titulo        String
+  descripcion   String   @default("")
+  // "Capítulo" | "Parte" | "Artículo" — cómo se llama cada texto en el rótulo.
+  unidad        String   @default("Artículo")
+  // false = oculta al público (sigue existiendo y editable en el admin).
+  visible       Boolean  @default(true)
+  // Posición de la serie en /series y en la portada (la portada muestra las 3 primeras).
+  orden         Int      @default(0)
+  creadoAt      DateTime @default(now())
+  actualizadoAt DateTime @updatedAt
+
+  capitulos     Publicacion[]
 }
 
 model Categoria {

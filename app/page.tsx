@@ -8,7 +8,7 @@ import AutorDestacado from "@/components/AutorDestacado";
 import type { Metadata } from "next";
 import { canonicalUrl } from "@/lib/seo";
 import { unstable_cache } from "next/cache";
-import { SERIES } from "@/lib/series";
+import { obtenerSeries, UNIDAD_PLURAL } from "@/lib/series";
 import { formatoMinutos, minutosPorSlug } from "@/lib/lectura";
 import { AUTOR } from "@/lib/autor";
 
@@ -19,12 +19,9 @@ export const metadata: Metadata = {
 const RECIENTES = 7; // 1 destacado + 6 en el índice
 const SERIES_EN_PORTADA = 3;
 
-const unidadPlural = { Capítulo: "capítulos", Parte: "partes", Artículo: "artículos" } as const;
-
 const getHomeData = unstable_cache(
   async () => {
-    const slugsSeries = SERIES.flatMap((s) => s.capitulos.map((c) => c.slug));
-    const [recientes, total, categorias, capitulos] = await Promise.all([
+    const [recientes, total, categorias, todasLasSeries] = await Promise.all([
       prisma.publicacion.findMany({
         where: { publicado: true },
         orderBy: { publicadoAt: "desc" },
@@ -47,16 +44,16 @@ const getHomeData = unstable_cache(
           _count: { select: { publicaciones: { where: { publicado: true } } } },
         },
       }),
-      prisma.publicacion.findMany({
-        where: { publicado: true, slug: { in: slugsSeries } },
-        select: { slug: true, titulo: true },
-      }),
+      // Series visibles (con sus capítulos publicados) tal como las definió el
+      // autor en /admin/series. El admin invalida la etiqueta "series" al guardar.
+      obtenerSeries(),
     ]);
+    const slugsSeries = todasLasSeries.flatMap((s) => s.capitulos.map((c) => c.slug));
     const minutos = await minutosPorSlug([...recientes.map((p) => p.slug), ...slugsSeries]);
-    return { recientes, total, categorias, capitulos, minutos };
+    return { recientes, total, categorias, todasLasSeries, minutos };
   },
-  ["home-data-v4"],
-  { revalidate: 300, tags: ["publicaciones", "categorias"] },
+  ["home-data-v5"],
+  { revalidate: 300, tags: ["publicaciones", "categorias", "series"] },
 );
 
 async function getNovedades() {
@@ -88,21 +85,20 @@ export default async function HomePage({
   const pagina = parseInt((await searchParams).pagina ?? "1") || 1;
   if (pagina > 1) redirect(`/publicaciones?pagina=${Math.ceil(pagina / 2)}`);
 
-  const [{ recientes, total, categorias, capitulos, minutos }, novedades] = await Promise.all([
+  const [{ recientes, total, categorias, todasLasSeries, minutos }, novedades] = await Promise.all([
     getHomeData(),
     getNovedades(),
   ]);
 
-  const tituloPorSlug = Object.fromEntries(capitulos.map((c) => [c.slug, c.titulo]));
-  const series = SERIES.map((s) => {
-    const publicados = s.capitulos.filter((c) => tituloPorSlug[c.slug]);
-    return {
+  // Una serie de un solo texto publicado no es todavía "para leer en orden".
+  const series = todasLasSeries
+    .map((s) => ({
       ...s,
-      publicados,
-      minutosTotales: publicados.reduce((acc, c) => acc + (minutos[c.slug] ?? 0), 0),
-      primero: publicados[0] ? { slug: publicados[0].slug, titulo: tituloPorSlug[publicados[0].slug] } : null,
-    };
-  }).filter((s) => s.publicados.length > 1);
+      publicados: s.capitulos,
+      minutosTotales: s.capitulos.reduce((acc, c) => acc + (minutos[c.slug] ?? 0), 0),
+      primero: s.capitulos[0] ? { slug: s.capitulos[0].slug, titulo: s.capitulos[0].titulo } : null,
+    }))
+    .filter((s) => s.publicados.length > 1);
 
   const categoriasActivas = categorias.filter((c) => c._count.publicaciones > 0);
   const [destacada, ...resto] = recientes;
@@ -187,7 +183,7 @@ export default async function HomePage({
             {series.slice(0, SERIES_EN_PORTADA).map((s) => (
               <li key={s.slug} className="group relative border-t-2 border-zinc-900 pt-5">
                 <p className="text-sm text-zinc-600">
-                  {s.publicados.length} {unidadPlural[s.unidad]}
+                  {s.publicados.length} {UNIDAD_PLURAL[s.unidad]}
                   {s.minutosTotales > 0 && <> · {formatoMinutos(s.minutosTotales)} de lectura</>}
                 </p>
                 <h3 className="mt-2 font-serif text-2xl font-semibold leading-snug text-zinc-900 text-balance">

@@ -3,6 +3,7 @@ import { isAdminAuthorized, unauthorizedResponse } from "@/lib/adminAuth";
 import { prisma } from "@/lib/prisma";
 import { toSlug } from "@/lib/utils";
 import { syncPublicacionToD1 } from "@/lib/d1Sync";
+import { ErrorSeries, aplicarAsignacion, invalidarCacheSeries, parsearAsignacion } from "@/lib/seriesAdmin";
 
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   if (!(await isAdminAuthorized())) return unauthorizedResponse();
@@ -54,6 +55,16 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       ? resumenPublico.slice(0, 1500)
       : null;
 
+  // Serie: undefined = el formulario no la tocó; null = independiente.
+  // Se valida ANTES de guardar el texto para no dejar el guardado a medias.
+  let asignacionSerie;
+  try {
+    asignacionSerie = parsearAsignacion((body as Record<string, unknown>).serie);
+  } catch (err) {
+    if (err instanceof ErrorSeries) return NextResponse.json({ error: err.message }, { status: err.status });
+    throw err;
+  }
+
   const existente = await prisma.publicacion.findUnique({ where: { id } });
   if (!existente) return NextResponse.json({ error: "No encontrado" }, { status: 404 });
 
@@ -99,6 +110,29 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     },
   });
 
+  // La decisión de serie se aplica con el texto ya guardado (usa el id, así
+  // que cambiar el slug no rompe la pertenencia a la serie).
+  let avisoSerie: string | null = null;
+  if (asignacionSerie !== undefined) {
+    try {
+      await aplicarAsignacion(id, asignacionSerie);
+    } catch (err) {
+      if (!(err instanceof ErrorSeries)) throw err;
+      avisoSerie = err.message;
+    }
+  }
+  // Portada y listas cacheadas (5 min) se refrescan al instante.
+  invalidarCacheSeries();
+
+  // Si cambió el slug, el documento con el slug viejo se quedaría para siempre
+  // en el corpus del asistente: se retira.
+  if (existente.slug !== publicacion.slug) {
+    syncPublicacionToD1(
+      { slug: existente.slug, titulo: existente.titulo, contenido: "" },
+      "delete"
+    ).catch(() => {});
+  }
+
   // Sync a D1 en background — no bloquea la respuesta al admin
   const syncAction = publicacion.publicado ? "upsert" : "delete";
   syncPublicacionToD1(
@@ -113,6 +147,12 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     syncAction
   ).catch(() => {});
 
+  if (avisoSerie) {
+    return NextResponse.json(
+      { error: `El texto se guardó, pero no se pudo asignar la serie: ${avisoSerie}` },
+      { status: 409 }
+    );
+  }
   return NextResponse.json(publicacion);
 }
 

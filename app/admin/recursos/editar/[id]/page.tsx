@@ -1,5 +1,6 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { isAdminAuthorized } from "@/lib/adminAuth";
 import RecursoForm from "@/components/RecursoForm";
 import Link from "next/link";
 import type { Metadata } from "next";
@@ -8,6 +9,10 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Editar recurso | Admin" };
 
 export default async function EditarRecursoPage({ params }: { params: Promise<{ id: string }> }) {
+  // El proxy solo comprueba la firma de la cookie; aquí se confirma además que
+  // la sesión no esté revocada antes de leer la base de datos.
+  if (!(await isAdminAuthorized())) redirect("/admin/login");
+
   const { id } = await params;
   const recurso = await prisma.recursoHtml.findUnique({ where: { id } });
   if (!recurso) notFound();

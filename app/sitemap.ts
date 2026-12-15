@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import type { MetadataRoute } from "next";
 import { BASE_URL } from "@/lib/seo";
-import { SERIES } from "@/lib/series";
+import { obtenerSeries } from "@/lib/series";
 
 export const dynamic = "force-dynamic";
 
@@ -108,7 +108,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.7,
   }));
 
-  const paginasSeries: MetadataRoute.Sitemap = SERIES.map((s) => ({
+  const paginasSeries: MetadataRoute.Sitemap = (await obtenerSeries()).map((s) => ({
     url: `${BASE_URL}/series/${s.slug}`,
     lastModified: fechaPub,
     changeFrequency: "weekly",

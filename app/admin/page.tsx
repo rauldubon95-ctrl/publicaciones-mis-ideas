@@ -27,6 +27,16 @@ const SECCIONES = [
     ),
   },
   {
+    href: "/admin/series",
+    label: "Series",
+    desc: "Decidir qué textos forman una serie y en qué orden se leen",
+    icon: (
+      <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 10h16M4 14h10M4 18h10" />
+      </svg>
+    ),
+  },
+  {
     href: "/admin/recursos",
     label: "Recursos",
     desc: "PDFs, HTMLs y materiales descargables",

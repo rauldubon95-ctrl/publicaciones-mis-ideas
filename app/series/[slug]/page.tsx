@@ -1,8 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { prisma } from "@/lib/prisma";
-import { serieDeSlug, rotuloCapitulo } from "@/lib/series";
+import { serieDeSlug, rotuloCapitulo, UNIDAD_PLURAL } from "@/lib/series";
 import { formatoMinutos, minutosPorSlug } from "@/lib/lectura";
 import { breadcrumbJsonLd, canonicalUrl } from "@/lib/seo";
 import JsonLd from "@/components/JsonLd";
@@ -14,7 +13,7 @@ interface Props {
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const serie = serieDeSlug((await params).slug);
+  const serie = await serieDeSlug((await params).slug);
   if (!serie) return {};
   return {
     title: serie.titulo,
@@ -24,21 +23,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function SeriePage({ params }: Props) {
-  const serie = serieDeSlug((await params).slug);
+  const serie = await serieDeSlug((await params).slug);
   if (!serie) notFound();
 
-  const slugs = serie.capitulos.map((c) => c.slug);
-  const [publicadas, minutos] = await Promise.all([
-    prisma.publicacion.findMany({
-      where: { publicado: true, slug: { in: slugs } },
-      select: { slug: true, titulo: true, resumen: true },
-    }),
-    minutosPorSlug(slugs),
-  ]);
-  const porSlug = Object.fromEntries(publicadas.map((p) => [p.slug, p]));
-  const capitulos = serie.capitulos
-    .map((c, indice) => ({ ...c, indice, pub: porSlug[c.slug] }))
-    .filter((c) => c.pub);
+  // serie.capitulos ya trae solo los textos PUBLICADOS, en el orden del autor.
+  const minutos = await minutosPorSlug(serie.capitulos.map((c) => c.slug));
+  const capitulos = serie.capitulos.map((c, indice) => ({ ...c, indice }));
   if (capitulos.length === 0) notFound();
 
   const total = capitulos.reduce((acc, c) => acc + (minutos[c.slug] ?? 0), 0);
@@ -54,7 +44,7 @@ export default async function SeriePage({ params }: Props) {
       "@type": "ListItem",
       position: i + 1,
       url: canonicalUrl(`/publicaciones/${c.slug}`),
-      name: c.pub.titulo,
+      name: c.titulo,
     })),
   };
   const breadcrumb = breadcrumbJsonLd([
@@ -63,7 +53,7 @@ export default async function SeriePage({ params }: Props) {
     { name: serie.titulo, path: `/series/${serie.slug}` },
   ]);
 
-  let seccionAnterior: string | undefined;
+  let seccionAnterior: string | null = null;
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-10 lg:py-14">
@@ -98,10 +88,10 @@ export default async function SeriePage({ params }: Props) {
                     <span className="text-sm text-zinc-600 sm:pt-1">{rotuloCapitulo(serie, c.indice).replace(/ de \d+$/, "")}</span>
                     <span className="min-w-0">
                       <span className="block font-serif text-xl sm:text-2xl font-semibold leading-snug text-zinc-900 group-hover:underline underline-offset-4 decoration-1 text-balance">
-                        {c.pub.titulo}
+                        {c.titulo}
                       </span>
-                      {c.pub.resumen && (
-                        <span className="mt-2 block text-zinc-600 leading-relaxed line-clamp-2 text-pretty">{c.pub.resumen}</span>
+                      {c.resumen && (
+                        <span className="mt-2 block text-zinc-600 leading-relaxed line-clamp-2 text-pretty">{c.resumen}</span>
                       )}
                       {minutos[c.slug] ? (
                         <span className="mt-2 block text-sm text-zinc-500">{formatoMinutos(minutos[c.slug])} de lectura</span>
@@ -118,7 +108,7 @@ export default async function SeriePage({ params }: Props) {
           <div className="lg:sticky lg:top-24 rounded-lg border border-zinc-300 bg-white p-6">
             <dl className="grid grid-cols-2 gap-4 lg:grid-cols-1">
               <div className="flex flex-col-reverse">
-                <dt className="text-sm text-zinc-600">{serie.unidad === "Capítulo" ? "capítulos" : serie.unidad === "Parte" ? "partes" : "artículos"} publicados</dt>
+                <dt className="text-sm text-zinc-600">{UNIDAD_PLURAL[serie.unidad]} publicados</dt>
                 <dd className="font-serif text-3xl font-semibold text-zinc-900">{capitulos.length}</dd>
               </div>
               {total > 0 && (
