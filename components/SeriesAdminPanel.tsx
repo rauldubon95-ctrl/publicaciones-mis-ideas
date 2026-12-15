@@ -41,7 +41,7 @@ export default function SeriesAdminPanel({ inicial }: { inicial: Datos }) {
   });
   const uid = useId();
 
-  async function api(url: string, method: string, body?: unknown): Promise<{ ok: boolean; error?: string }> {
+  async function api(url: string, method: string, body?: unknown): Promise<{ ok: boolean; error?: string; data?: { id?: string } }> {
     try {
       const res = await fetch(url, {
         method,
@@ -52,8 +52,8 @@ export default function SeriesAdminPanel({ inicial }: { inicial: Datos }) {
         router.replace("/admin/login");
         return { ok: false, error: "Tu sesión expiró." };
       }
-      const data = (await res.json().catch(() => ({}))) as { error?: string };
-      return res.ok ? { ok: true } : { ok: false, error: data.error ?? "No se pudo completar la acción." };
+      const data = (await res.json().catch(() => ({}))) as { error?: string; id?: string };
+      return res.ok ? { ok: true, data } : { ok: false, error: data.error ?? "No se pudo completar la acción." };
     } catch {
       return { ok: false, error: "Error de conexión." };
     }
@@ -112,6 +112,20 @@ export default function SeriesAdminPanel({ inicial }: { inicial: Datos }) {
       () => api(`/api/admin/series/${serie.id}/capitulos`, "PUT", { capitulos: lista }),
       `Texto sumado al final de «${serie.titulo}».`,
     );
+  }
+
+  async function crearConTexto(articuloId: string, titulo: string, unidad: Unidad): Promise<boolean> {
+    return ejecutar(async () => {
+      const creada = await api("/api/admin/series", "POST", { titulo, unidad });
+      if (!creada.ok || !creada.data?.id) return creada.ok ? { ok: false, error: "No se pudo crear la serie." } : creada;
+      const sumado = await api(`/api/admin/series/${creada.data.id}/capitulos`, "PUT", { capitulos: [{ id: articuloId }] });
+      if (!sumado.ok) {
+        // Si no se pudo sumar el texto, no se deja una serie vacía de sobra.
+        await api(`/api/admin/series/${creada.data.id}`, "DELETE");
+        return sumado;
+      }
+      return { ok: true };
+    }, `Serie «${titulo}» creada con ese texto como primero. Ya puedes sumarle más.`);
   }
 
   return (
@@ -252,6 +266,7 @@ export default function SeriesAdminPanel({ inicial }: { inicial: Datos }) {
                 series={series}
                 ocupado={ocupado}
                 onSumar={(serie) => sumarSueltoAlFinal(serie, a.id)}
+                onCrear={(titulo, unidad) => crearConTexto(a.id, titulo, unidad)}
               />
             ))}
           </ul>
@@ -263,51 +278,108 @@ export default function SeriesAdminPanel({ inicial }: { inicial: Datos }) {
 
 // ── Un texto sin serie ────────────────────────────────────────────────────
 
+const OPCION_NUEVA = "__nueva__";
+
 function FilaSinSerie({
   articulo,
   series,
   ocupado,
   onSumar,
+  onCrear,
 }: {
   articulo: ArticuloSinSerie;
   series: SerieAdmin[];
   ocupado: boolean;
   onSumar: (serie: SerieAdmin) => void;
+  onCrear: (titulo: string, unidad: Unidad) => Promise<boolean>;
 }) {
   const uid = useId();
   const [destino, setDestino] = useState("");
+  const [tituloNueva, setTituloNueva] = useState("");
+  const [unidadNueva, setUnidadNueva] = useState<Unidad>("Artículo");
+  const esNueva = destino === OPCION_NUEVA;
   const serie = series.find((s) => s.id === destino);
   return (
-    <li className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
-      <div className="min-w-0 flex-1">
-        <Link href={`/admin/editar/${articulo.id}`} className="block truncate text-sm font-medium text-zinc-800 hover:underline">
-          {articulo.titulo}
-        </Link>
-        {!articulo.publicado && <span className="text-xs text-zinc-500">Borrador</span>}
-      </div>
-      {series.length > 0 && (
+    <li className="px-4 py-3">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="min-w-0 flex-1">
+          <Link href={`/admin/editar/${articulo.id}`} className="block truncate text-sm font-medium text-zinc-800 hover:underline">
+            {articulo.titulo}
+          </Link>
+          {!articulo.publicado && <span className="text-xs text-zinc-500">Borrador</span>}
+        </div>
         <div className="flex items-center gap-2">
-          <label htmlFor={`${uid}-d`} className="sr-only">Sumar «{articulo.titulo}» a una serie</label>
+          <label htmlFor={`${uid}-d`} className="sr-only">Qué hacer con «{articulo.titulo}»</label>
           <select
             id={`${uid}-d`}
             value={destino}
             onChange={(e) => setDestino(e.target.value)}
             className="input py-1! text-sm max-w-[16rem]"
           >
-            <option value="">Sumar a una serie…</option>
-            {series.map((s) => (
-              <option key={s.id} value={s.id}>{s.titulo}</option>
-            ))}
+            <option value="">Dejar independiente…</option>
+            {series.length > 0 && (
+              <optgroup label="Sumar a una serie existente">
+                {series.map((s) => (
+                  <option key={s.id} value={s.id}>{s.titulo}</option>
+                ))}
+              </optgroup>
+            )}
+            <option value={OPCION_NUEVA}>＋ Crear una serie nueva con este texto</option>
           </select>
-          <button
-            type="button"
-            disabled={!serie || ocupado}
-            onClick={() => serie && onSumar(serie)}
-            className={botonMini}
-          >
-            Sumar al final
-          </button>
+          {!esNueva && (
+            <button
+              type="button"
+              disabled={!serie || ocupado}
+              onClick={() => serie && onSumar(serie)}
+              className={botonMini}
+            >
+              Sumar al final
+            </button>
+          )}
         </div>
+      </div>
+
+      {esNueva && (
+        <form
+          className="mt-3 grid gap-3 rounded-lg border border-zinc-200 bg-zinc-50/60 p-3 sm:grid-cols-[1fr_auto_auto] sm:items-end"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            const ok = await onCrear(tituloNueva.trim(), unidadNueva);
+            if (ok) {
+              setDestino("");
+              setTituloNueva("");
+            }
+          }}
+        >
+          <div>
+            <label htmlFor={`${uid}-nt`} className={labelClass}>Título de la serie nueva *</label>
+            <input
+              id={`${uid}-nt`}
+              type="text"
+              required
+              maxLength={160}
+              value={tituloNueva}
+              onChange={(e) => setTituloNueva(e.target.value)}
+              className="input py-1! font-serif text-sm"
+            />
+          </div>
+          <div>
+            <label htmlFor={`${uid}-nu`} className={labelClass}>Cada texto se llama</label>
+            <select
+              id={`${uid}-nu`}
+              value={unidadNueva}
+              onChange={(e) => setUnidadNueva(e.target.value as Unidad)}
+              className="input py-1! text-sm"
+            >
+              {UNIDADES.map((u) => (
+                <option key={u} value={u}>{u}</option>
+              ))}
+            </select>
+          </div>
+          <button type="submit" disabled={ocupado || !tituloNueva.trim()} className="btn-primary px-4 text-sm disabled:opacity-50">
+            Crear serie y sumar
+          </button>
+        </form>
       )}
     </li>
   );
