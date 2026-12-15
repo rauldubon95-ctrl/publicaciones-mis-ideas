@@ -38,6 +38,14 @@ const nextConfig = {
 
   productionBrowserSourceMaps: false,
 
+  // exceljs es solo-Node y arrastra `unzipper`, cuyo código hace un require
+  // opcional de '@aws-sdk/client-s3' (solo para abrir ZIP desde S3). Si
+  // Turbopack lo empaqueta, no resuelve ese módulo y el build falla. Como
+  // paquete externo se carga en ejecución desde node_modules y ese require
+  // (perezoso, dentro de una función) nunca se ejecuta. Solo lo usa
+  // /api/admin/tableros (subida de Excel, admin).
+  serverExternalPackages: ["exceljs"],
+
   images: {
     remotePatterns: [
       {

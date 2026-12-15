@@ -22,14 +22,26 @@ export interface SyncPayload {
   resumen?: string;
   etiquetas?: string[];
   categoria?: string;
+  /**
+   * Artículo de pago. Su texto NUNCA debe entrar al corpus del asistente de IA
+   * (podría resumirlo/citarlo gratis a cualquier visitante). Si es true, un
+   * "upsert" se convierte en "delete": además purga lo que ya estuviera en D1.
+   */
+  esPremium?: boolean;
 }
 
 export async function syncPublicacionToD1(
   payload: SyncPayload,
-  action: "upsert" | "delete"
+  requestedAction: "upsert" | "delete"
 ): Promise<void> {
   const secret = d1SyncSecret();
   if (!secret) return;
+
+  // Regla central (auditoría dic-2026): lo premium no se indexa, y si ya
+  // estaba indexado se retira. Está aquí y no en cada llamador para que
+  // ninguna ruta pueda olvidarla.
+  const action: "upsert" | "delete" =
+    requestedAction === "upsert" && payload.esPremium ? "delete" : requestedAction;
 
   const syncToken = createHmac("sha256", secret).update(SYNC_MESSAGE).digest("hex");
   const fuente = `${process.env.NEXT_PUBLIC_APP_URL ?? ""}/publicaciones/${payload.slug}`;

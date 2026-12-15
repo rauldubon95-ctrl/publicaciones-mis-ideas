@@ -108,6 +108,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       contenido: publicacion.contenido,
       resumen: publicacion.resumen,
       etiquetas: etiquetas as string[] | undefined,
+      esPremium: publicacion.esPremium,
     },
     syncAction
   ).catch(() => {});
@@ -119,6 +120,20 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
   if (!(await isAdminAuthorized())) return unauthorizedResponse();
   const { id } = await params;
 
+  // Se lee antes de borrar para poder retirar también el documento del corpus
+  // del asistente (antes quedaba en D1 un artículo ya inexistente en el sitio).
+  const previa = await prisma.publicacion.findUnique({
+    where: { id },
+    select: { slug: true, titulo: true },
+  });
+
   await prisma.publicacion.delete({ where: { id } });
+
+  if (previa) {
+    syncPublicacionToD1(
+      { slug: previa.slug, titulo: previa.titulo, contenido: "" },
+      "delete"
+    ).catch(() => {});
+  }
   return NextResponse.json({ ok: true });
 }
