@@ -90,7 +90,17 @@ las más instructivas.
   público copiado; las migraciones se ensayan ahí (dos veces, para verificar que son
   idempotentes) antes de tocar producción.
 
-### 13. Identificadores: validar contra el formato real, no contra uno supuesto
+### 13. Recursos HTML aislados por origen opaco
+- **Contexto:** el HTML interactivo se servía desde el mismo origen del sitio dentro de un
+  `<iframe>` con `allow-scripts` y `allow-same-origin`. Esa combinación anula el sandbox: el
+  recurso podía leer el sitio y llamar a sus rutas con la sesión de quien lo veía.
+- **Decisión:** quitar `allow-same-origin` y, además, servir el HTML con CSP `sandbox` (así
+  también protege si se abre la URL suelta). El proxy no debe pisar esa cabecera.
+- **Consecuencia:** dentro del recurso no hay `localStorage` (dos recursos dejan de recordar
+  su progreso entre visitas). Si hiciera falta persistencia, la vía correcta es servirlos
+  desde un subdominio aparte, no reabrir el permiso.
+
+### 14. Identificadores: validar contra el formato real, no contra uno supuesto
 - **Qué pasó:** dos rutas validaban ids como UUID cuando Prisma genera CUID. Ambas
   rechazaban todo en silencio y las métricas quedaron en cero sin que nada fallara a la vista.
 - **Lección:** validar contra el formato real y no tragarse los errores del registro de métricas.

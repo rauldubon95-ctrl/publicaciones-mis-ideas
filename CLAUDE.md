@@ -102,46 +102,51 @@ fallo del código.
 12. **Cookies:** `cookies().set()` solo es válido en *Route Handlers* y *Server Actions*,
     nunca al renderizar. Los enlaces `/leer/*` son *Route Handlers* que fijan la cookie
     **en la respuesta de redirección**. En Next 15+, `params` y `cookies()` son asíncronos.
-13. **Los textos legales** (privacidad, términos) son **borradores** para revisión profesional;
+13. **Los recursos HTML se sirven aislados:** la ruta `/api/recursos/[slug]/html` responde con
+    CSP `sandbox allow-scripts allow-forms` (origen opaco) y el `<iframe>` no lleva
+    `allow-same-origin`. **No lo añadas**: scripts + mismo origen anulan el aislamiento.
+    `proxy.ts` deja pasar esa ruta sin imponerle la CSP general para no pisar la suya.
+    Consecuencia conocida: dentro del recurso `localStorage` no existe.
+14. **Los textos legales** (privacidad, términos) son **borradores** para revisión profesional;
     no afirmes que algo «ya cumple».
 
 ### Pagos y acceso
-14. El webhook de PayPal es **idempotente** (tabla de eventos procesados) y discrimina por
+15. El webhook de PayPal es **idempotente** (tabla de eventos procesados) y discrimina por
     prefijo de `custom_id`: `contenido:`, `libro:`, `recurso:`, `dashboard:`; sin prefijo =
     donación. Al cambiar la forma de la petición a PayPal, revisa también la forma de la
     **respuesta**.
-15. Cookies de acceso por contenido: `acc_`, `lib_`, `rec_`, `dash_` (+ 16 caracteres del
+16. Cookies de acceso por contenido: `acc_`, `lib_`, `rec_`, `dash_` (+ 16 caracteres del
     id). Helpers de acceso en `lib/acceso*.ts` con patrón uniforme `tieneAcceso<X>()` /
     `setearCookieAcceso<X>()`.
-16. Política de caducidad (constantes en `lib/accesoComun.ts`), **asimétrica a propósito**:
+17. Política de caducidad (constantes en `lib/accesoComun.ts`), **asimétrica a propósito**:
     libros = lectura y descarga; recursos y tableros = solo la descarga; artículos = solo la
     lectura. `expiraAccesoAt = null` significa pedido anterior a la política (acceso
     permanente). El botón «Reenviar enlace» del admin renueva la ventana.
-17. Los cuatro muros de pago comparten `components/MuroPagoBase.tsx`.
-18. El administrador ve siempre el contenido completo (barra azul informativa); para probar
+18. Los cuatro muros de pago comparten `components/MuroPagoBase.tsx`.
+19. El administrador ve siempre el contenido completo (barra azul informativa); para probar
     el muro, usa una ventana de incógnito.
 
 ### Contenido
-19. **Series = base de datos y decisión del autor.** Un texto pertenece a una serie o a
+20. **Series = base de datos y decisión del autor.** Un texto pertenece a una serie o a
     ninguna; **nada se asigna automáticamente**. `lib/series.ts` es lectura pública
     (series visibles con capítulos publicados); la escritura vive en `lib/seriesAdmin.ts` y
     en el campo `serie` de `PUT/POST` de publicaciones (`undefined` = no tocar, `null` =
     independiente, `{serieId, posicion?, …}` = sumar, `{nueva:{…}}` = crear y sumar). El
     editor solo envía `serie` si el autor tocó el bloque. Tras cualquier cambio, llama
     `invalidarCacheSeries()`.
-20. **Tiempo de lectura:** siempre con `lib/lectura.ts` (texto completo sin imágenes
+21. **Tiempo de lectura:** siempre con `lib/lectura.ts` (texto completo sin imágenes
     Markdown); nunca con el resumen.
-21. Importación desde Word: las imágenes se validan por *magic bytes* y se suben a
+22. Importación desde Word: las imágenes se validan por *magic bytes* y se suben a
     Storage; SVG excluido por seguridad.
 
 ### Herramientas y compilación
-22. **`agentRules: false`** en `next.config.mjs` (Next 16.4 añade por defecto un bloque a
+23. **`agentRules: false`** en `next.config.mjs` (Next 16.4 añade por defecto un bloque a
     `AGENTS.md` en cada `next dev`); no quitar la opción.
-23. **`exceljs` está en `serverExternalPackages`** y `package.json` fija un `override` de
+24. **`exceljs` está en `serverExternalPackages`** y `package.json` fija un `override` de
     `unzipper`. Sin la externalización, Turbopack falla al empaquetar un `require` opcional.
-24. **Tailwind 4 escanea todo el repo:** `app/globals.css` excluye `.agents` con
+25. **Tailwind 4 escanea todo el repo:** `app/globals.css` excluye `.agents` con
     `@source not`.
-25. El Worker se valida con `cd workers/sociologia && npx tsc --noEmit` y, si se tocó,
+26. El Worker se valida con `cd workers/sociologia && npx tsc --noEmit` y, si se tocó,
     `npx wrangler deploy --dry-run`.
 
 ## 6. Comandos
