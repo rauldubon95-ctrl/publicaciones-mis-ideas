@@ -3,7 +3,7 @@ import Link from "next/link";
 import { canonicalUrl, SITE_NAME } from "@/lib/seo";
 
 const CONTACTO = process.env.ADMIN_EMAIL ?? "raul.dubon95@gmail.com";
-const ACTUALIZADO = "26 de septiembre de 2026";
+const ACTUALIZADO = "15 de diciembre de 2026";
 
 export const metadata: Metadata = {
   title: "Términos de uso",
@@ -52,9 +52,11 @@ export default function TerminosPage() {
         <h2>2. Aceptación</h2>
         <p>
           Usar el sitio —leer, comprar, suscribirte o conversar con el asistente—
-          implica que aceptas estos términos y el{" "}
-          <Link href="/privacidad">aviso de privacidad</Link>. Si no estás de acuerdo,
-          por favor no uses el sitio.
+          implica que aceptas estos términos. Si no estás de acuerdo, por favor no uses
+          el sitio. Cómo trato tus datos lo explica el{" "}
+          <Link href="/privacidad">aviso de privacidad</Link>; cuando necesito tu
+          consentimiento (por ejemplo, para el boletín o para guardar un aporte al
+          asistente) te lo pido de forma expresa.
         </p>
 
         <h2>3. Uso permitido</h2>
@@ -98,8 +100,9 @@ export default function TerminosPage() {
             de un modelo de lenguaje.
           </li>
           <li>
-            Lo usas bajo tu propia responsabilidad. Sobre qué datos se manejan al
-            conversar, ver el <Link href="/privacidad">aviso de privacidad</Link>.
+            Lo usas bajo tu propia responsabilidad. Tus preguntas no se guardan, salvo
+            que aceptes expresamente colaborar con una; el detalle está en el{" "}
+            <Link href="/privacidad">aviso de privacidad</Link>.
           </li>
         </ul>
 
@@ -147,8 +150,8 @@ export default function TerminosPage() {
         <h2>10. Ley aplicable</h2>
         <p>
           Estos términos se rigen por las leyes de <strong>El Salvador</strong>. Si me
-          visitas desde otro país, se respetan además los principios de protección al
-          usuario y de datos aplicables en tu región.
+          visitas desde otro país, esto no te quita los derechos que tu propia ley te
+          reconozca como consumidor o como titular de datos.
         </p>
 
         <h2>11. Cambios</h2>

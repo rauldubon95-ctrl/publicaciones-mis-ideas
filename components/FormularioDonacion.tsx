@@ -1,5 +1,6 @@
 "use client";
 import { useId, useState } from "react";
+import AvisoRecoleccion from "./AvisoRecoleccion";
 
 const MONTOS_PREDEFINIDOS = [
   { etiqueta: "$3", centavos: 300 },
@@ -283,6 +284,7 @@ export default function FormularioDonacion() {
         </svg>
         <span>Pago seguro vía PayPal · No guardamos datos de tarjeta</span>
       </div>
+      <AvisoRecoleccion finalidad="donacion" className="text-center text-xs text-zinc-500" />
     </form>
   );
 }

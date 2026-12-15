@@ -1,20 +1,25 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { canonicalUrl, SITE_NAME } from "@/lib/seo";
+import { AVISO_VERSION, RETENCION_APORTES_DIAS } from "@/lib/privacidadConfig";
+import BorrarAporte from "@/components/BorrarAporte";
 
 const CONTACTO = process.env.ADMIN_EMAIL ?? "raul.dubon95@gmail.com";
-const ACTUALIZADO = "5 de junio de 2026";
+// La ley pide indicar el domicilio del responsable. Se configura en Vercel
+// (PRIVACIDAD_DOMICILIO / PRIVACIDAD_TELEFONO); si no están, simplemente no se muestran.
+const DOMICILIO = process.env.PRIVACIDAD_DOMICILIO?.trim() || null;
+const TELEFONO = process.env.PRIVACIDAD_TELEFONO?.trim() || null;
+const ACTUALIZADO = "15 de diciembre de 2026";
 
 export const metadata: Metadata = {
   title: "Aviso de privacidad",
   description:
-    "Cómo se recogen, usan y protegen tus datos en rauldubon.org. Política de minimización: recoger lo mínimo y protegerlo.",
+    "Qué datos recoge rauldubon.org, para qué, cuánto tiempo los conserva y cómo ejercer tus derechos. Recojo lo mínimo y lo protejo.",
   alternates: { canonical: canonicalUrl("/privacidad") },
   openGraph: {
     type: "article",
     title: "Aviso de privacidad — Raúl Dubón",
-    description:
-      "Cómo se recogen, usan y protegen tus datos en rauldubon.org.",
+    description: "Qué datos recoge rauldubon.org, para qué y cómo ejercer tus derechos.",
     url: canonicalUrl("/privacidad"),
     siteName: SITE_NAME,
     locale: "es_ES",
@@ -30,141 +35,213 @@ export default function PrivacidadPage() {
         <span className="text-zinc-600">Aviso de privacidad</span>
       </nav>
 
-      <h1 className="text-3xl font-serif font-semibold text-zinc-900 mb-3">
-        Aviso de privacidad
-      </h1>
-      <p className="text-sm text-zinc-500 mb-10">Última actualización: {ACTUALIZADO}</p>
+      <h1 className="text-3xl font-serif font-semibold text-zinc-900 mb-3">Aviso de privacidad</h1>
+      <p className="text-sm text-zinc-500 mb-10">
+        Última actualización: {ACTUALIZADO} · versión {AVISO_VERSION}
+      </p>
 
       <div className="prose prose-zinc max-w-none prose-headings:font-serif prose-headings:font-semibold prose-a:text-brand-700">
         <p>
-          Soy <strong>Raúl Dubón</strong> y este sitio (<strong>rauldubon.org</strong>) es
-          mi espacio personal de divulgación académica. Mi política es sencilla:{" "}
-          <strong>recoger los menos datos posibles y proteger los que necesito</strong>.
-          Aquí te explico, sin tecnicismos, qué datos se manejan, para qué y cómo los cuido.
+          Soy <strong>Raúl Dubón</strong> y este sitio (<strong>rauldubon.org</strong>) es mi espacio personal de
+          divulgación académica. Mi regla es simple: <strong>recoger lo mínimo y proteger lo que recojo</strong>.
+          Aquí te explico qué datos se manejan, para qué, por cuánto tiempo y cómo puedes decidir sobre ellos.
         </p>
 
-        <h2>1. Quién es responsable</h2>
+        <div className="not-prose my-6 rounded-lg border border-zinc-200 bg-zinc-50 p-4 text-sm text-zinc-800">
+          <p className="font-semibold mb-2">En resumen</p>
+          <ul className="list-disc pl-5 space-y-1">
+            <li>No necesitas cuenta para leer. Solo pido datos cuando compras, donas, te suscribes, comentas o pides una cotización.</li>
+            <li>No vendo tus datos ni los uso para publicidad.</li>
+            <li>El asistente de IA <strong>no guarda tus preguntas</strong>, salvo que tú aceptes expresamente colaborar con una.</li>
+            <li>Puedes pedirme ver, corregir o borrar tus datos, o retirar tu consentimiento, cuando quieras.</li>
+          </ul>
+        </div>
+
+        <h2>1. Quién es el responsable</h2>
         <p>
-          El responsable del tratamiento de tus datos soy yo, Raúl Dubón. Para cualquier
-          consulta sobre privacidad o para ejercer tus derechos, escríbeme a{" "}
-          <a href={`mailto:${CONTACTO}`}>{CONTACTO}</a>.
+          El responsable de tus datos soy yo, Raúl Dubón. Escríbeme a{" "}
+          <a href={`mailto:${CONTACTO}`}>{CONTACTO}</a>
+          {TELEFONO ? <> o al {TELEFONO}</> : null}
+          {DOMICILIO ? <>. Mi domicilio: {DOMICILIO}</> : null}.
         </p>
 
-        <h2>2. Qué datos recojo y para qué</h2>
-        <p>Solo recojo lo necesario para que el sitio funcione y para entregarte lo que pides:</p>
+        <h2>2. Qué datos recojo, para qué y por cuánto tiempo</h2>
+        <p>Solo recojo lo necesario para cada cosa. No pido datos sensibles (salud, religión, ideología, etc.).</p>
         <ul>
           <li>
-            <strong>Tu correo y nombre</strong> — cuando compras un contenido, haces una
-            donación, te suscribes al boletín o solicitas una cotización. Sirven para{" "}
-            <em>entregarte tu compra</em>, <em>enviarte el enlace de acceso</em>,{" "}
-            <em>responderte</em> o <em>mandarte novedades</em> si te suscribiste.
+            <strong>Boletín.</strong> Tu correo (y tu nombre, si quieres). Sirven para enviarte el boletín. Lo hago con tu
+            consentimiento: primero te pido confirmar tu correo. Los conservo hasta que te des de baja; al darte de baja
+            dejo de escribirte y guardo tu correo marcado como «dado de baja» para no volver a escribirte. Si quieres que
+            lo borre por completo, pídemelo.
           </li>
           <li>
-            <strong>Datos técnicos mínimos</strong> — al visitar una página se registra una
-            vista con tu <em>país aproximado</em>, <em>tipo de dispositivo</em> (teléfono o
-            computadora) y una <em>huella cifrada de tu IP</em> (un código irreversible, no
-            tu IP real). Sirve para estadísticas básicas y para evitar abusos. No te
-            identifica personalmente.
+            <strong>Compras y donaciones.</strong> Tu correo, tu nombre (si lo das) y el monto. Sirven para entregarte lo que
+            compraste, enviarte el enlace de acceso, darte soporte y llevar mi registro de ventas. Los conservo mientras
+            tengas acceso y el tiempo que la ley me exija para mis registros.
+          </li>
+          <li>
+            <strong>Cotizaciones.</strong> Nombre, correo, organización, descripción y presupuesto. Sirven para responder tu
+            solicitud. Los conservo mientras dure la conversación y mi registro de consultas.
+          </li>
+          <li>
+            <strong>Comentarios.</strong> El nombre que escribas y tu comentario. <strong>Se publican</strong> en la página. No
+            pido tu correo. Puedes pedirme que lo retire.
+          </li>
+          <li>
+            <strong>Reacciones.</strong> Se guarda un identificador aleatorio en tu navegador para que no reacciones dos veces
+            al mismo texto. No dice quién eres.
+          </li>
+          <li>
+            <strong>Visitas.</strong> País aproximado, tipo de dispositivo y una huella de tu IP (ver abajo). Sirven para
+            estadísticas y para no contar dos veces la misma visita. La huella de IP se borra <strong>como máximo a los 2 días</strong>;
+            las estadísticas que quedan no te identifican.
+          </li>
+          <li>
+            <strong>Seguridad.</strong> Si alguien intenta abusar del sitio (muchos intentos, bots), se registra el tipo de
+            evento, la página y una huella de IP durante unos <strong>30 días</strong>. Los contadores de límite de uso, que
+            también usan una huella, se borran en uno o dos días como máximo.
+          </li>
+        </ul>
+        <p>
+          <strong>Sobre la «huella» de IP:</strong> es un código calculado con una clave secreta del servidor. No es tu IP y
+          no se puede leer directamente. Nunca guardo tu IP ni tu correo «en claro» en los registros de seguridad.
+        </p>
+
+        <h2>3. El asistente de inteligencia artificial</h2>
+        <ul>
+          <li>
+            Tu pregunta se envía a la infraestructura de <strong>Cloudflare (Workers AI)</strong> para generar la respuesta con
+            base en los textos del sitio. No le envío tu IP ni tus cookies.
+          </li>
+          <li>
+            <strong>No guardo el texto de tus preguntas ni de las respuestas.</strong> Solo se registran métricas anónimas
+            (tiempos, si hubo error) durante unos <strong>7 días</strong>, que no contienen lo que escribiste.
+          </li>
+          <li>No se crea un perfil tuyo ni se usan tus conversaciones para publicidad.</li>
+          <li>
+            No escribas datos personales tuyos ni de otras personas (nombres, teléfonos, opiniones políticas o de salud):
+            es una herramienta pública, no un canal privado.
           </li>
         </ul>
 
-        <h2>3. Lo que NO recojo ni guardo</h2>
-        <ul>
-          <li>
-            <strong>Datos de tu tarjeta.</strong> Los pagos los procesa{" "}
-            <strong>PayPal</strong>; yo <strong>nunca</strong> veo ni almaceno el número de
-            tu tarjeta ni tus datos bancarios.
-          </li>
-          <li><strong>Contraseñas tuyas</strong> — no necesitas crear ninguna cuenta para usar el sitio.</li>
-          <li><strong>Direcciones físicas ni teléfonos</strong> — no se piden.</li>
-        </ul>
-
-        <h2>4. Con quién se comparten</h2>
+        <h3>Colaborar para mejorar el asistente (opcional)</h3>
         <p>
-          No vendo ni cedo tus datos a terceros con fines comerciales. Solo me apoyo en
-          proveedores de confianza que tratan los datos en mi nombre, estrictamente para que
-          el sitio funcione:
+          Debajo de cada respuesta puedes marcar 👍 o 👎. Eso <strong>solo suma un contador anónimo</strong>: no guarda lo que
+          escribiste. Después te ofrezco, si quieres, colaborar. Solo si <strong>marcas la casilla de aceptación</strong>,
+          guardo:
         </p>
         <ul>
-          <li><strong>PayPal</strong> — procesar pagos y donaciones.</li>
-          <li><strong>Resend</strong> — enviar correos (enlaces de acceso, confirmaciones, boletín).</li>
-          <li><strong>Supabase</strong> — alojar la base de datos y los archivos.</li>
-          <li><strong>Vercel</strong> — alojar el sitio web.</li>
-          <li><strong>Cloudflare</strong> — el asistente de inteligencia artificial.</li>
+          <li>tu pregunta y la respuesta que recibiste, y un comentario tuyo si escribes uno;</li>
+          <li>la fecha y la versión de este aviso que aceptaste.</li>
         </ul>
-
-        <h2>5. El asistente de inteligencia artificial</h2>
         <p>
-          El sitio tiene un asistente de IA con el que puedes conversar. Sobre tus datos:
+          No guardo tu nombre, correo ni IP. Antes de guardar, el sistema tacha correos, teléfonos y DUI que detecte, pero no
+          puede detectar nombres: por eso te pido no escribirlos. Uso estos aportes <strong>solo para revisarlos yo</strong> y
+          mejorar las instrucciones, la búsqueda y las pruebas del asistente. No se usan para entrenar modelos ni se
+          comparten con nadie.
+        </p>
+        <p>
+          Se borran solos a los <strong>{RETENCION_APORTES_DIAS} días</strong>. Si prefieres, los borras antes con el código que
+          te doy al enviarlos (yo no sé quién eres, así que sin el código no puedo encontrarlos). Si no aceptas, no se guarda
+          nada y el asistente funciona igual.
+        </p>
+        <div id="borrar-aporte" className="scroll-mt-24">
+          <p><strong>Borrar un aporte con tu código:</strong></p>
+          <BorrarAporte />
+        </div>
+
+        <h2>4. Con quién se comparten los datos</h2>
+        <p>
+          No vendo ni cedo tus datos. Me apoyo en proveedores que los tratan por mi cuenta, solo para que el sitio funcione:
         </p>
         <ul>
-          <li>
-            Tu pregunta se envía a la infraestructura de <strong>Cloudflare (Workers AI)</strong>{" "}
-            para generar la respuesta con base en el contenido del sitio.
-          </li>
-          <li>
-            <strong>No guardo el texto de tus conversaciones.</strong> Solo se registran
-            métricas anónimas de uso (tiempos de respuesta, calidad, si hubo error) durante
-            unos <strong>7 días</strong>, para vigilar abusos y mejorar el asistente. Esas
-            métricas <em>no</em> contienen tus preguntas ni las respuestas.
-          </li>
-          <li>
-            No se crea un perfil tuyo ni se usan tus conversaciones con fines publicitarios.
-          </li>
-          <li>
-            No escribas datos personales sensibles en el chat: es una herramienta pública
-            de divulgación, no un canal privado.
-          </li>
+          <li><strong>PayPal</strong> — procesa pagos y donaciones. Yo no veo los datos de tu tarjeta.</li>
+          <li><strong>Resend</strong> — envía los correos (accesos, confirmaciones, boletín).</li>
+          <li><strong>Supabase</strong> — aloja la base de datos y los archivos. Sus servidores están en el este de EE. UU.</li>
+          <li><strong>Vercel</strong> — aloja el sitio. Sus funciones corren en el este de EE. UU.</li>
+          <li><strong>Cloudflare</strong> — ejecuta el asistente de IA y guarda sus índices y los aportes.</li>
         </ul>
-
-        <h2>6. Cookies</h2>
         <p>
-          Uso cookies <strong>solo funcionales</strong>, no publicitarias ni de rastreo de
-          terceros:
+          Esto significa que tus datos se guardan y procesan <strong>fuera de El Salvador</strong>. Cada proveedor tiene sus
+          propias medidas de seguridad y su aviso de privacidad. Si tienes dudas sobre esto, escríbeme antes de dejar tus datos.
+        </p>
+
+        <h2>5. Cookies y almacenamiento en tu navegador</h2>
+        <p>
+          Solo uso lo funcional. <strong>No hay cookies de publicidad ni de seguimiento de terceros</strong>, ni analítica de
+          terceros.
         </p>
         <ul>
-          <li>
-            <strong>Cookies de acceso a compras</strong> — para recordar que ya pagaste un
-            contenido y dejarte abrirlo sin volver a comprar.
-          </li>
-          <li><strong>Cookie de administración</strong> — solo para mi sesión de administrador.</li>
+          <li><strong>Acceso a lo que compraste</strong> (<code>acc_…</code>, <code>lib_…</code>, <code>rec_…</code>, <code>dash_…</code>): recuerda que ya pagaste. Solo existe si compraste. Dura 1 año.</li>
+          <li><strong>Moneda de referencia</strong> (<code>moneda_ref</code>): recuerda la moneda en que quieres ver los precios. Dura 1 año.</li>
+          <li><strong>Reacciones</strong> (<code>session_id</code> en el almacenamiento local): el identificador aleatorio de la sección 2. Lo puedes borrar desde tu navegador.</li>
+          <li><strong>Administración</strong> (<code>admin_auth</code>): solo para mi sesión de administrador. Dura 24 horas.</li>
         </ul>
 
-        <h2>7. Cómo protejo tus datos</h2>
+        <h2>6. Cómo protejo tus datos</h2>
         <ul>
-          <li>Las <strong>huellas de IP se guardan cifradas</strong> (no la IP real).</li>
-          <li>La base de datos está <strong>cerrada</strong>: tus datos no son accesibles públicamente.</li>
-          <li>Toda la comunicación viaja <strong>cifrada (HTTPS)</strong>.</li>
-          <li>Los <strong>datos de pago los maneja PayPal</strong>, no este sitio.</li>
+          <li>Toda la comunicación viaja cifrada (HTTPS).</li>
+          <li>La base de datos no es pública: solo accede el sitio y yo, con credenciales propias.</li>
+          <li>Las IP y los correos que se usan para limitar abusos se guardan como huellas con clave secreta y se borran en plazos cortos.</li>
+          <li>El acceso de administración está protegido y la sesión caduca.</li>
+          <li>Los datos de pago los maneja PayPal, no este sitio.</li>
         </ul>
-
-        <h2>8. Cuánto tiempo los conservo</h2>
         <p>
-          Conservo tus datos solo mientras hagan falta: los de tu suscripción, hasta que
-          canceles; los de una compra o donación, el tiempo razonable para soporte y registro.
-          Cuando ya no son necesarios, se eliminan.
+          Si hubiera una vulneración de seguridad que afecte tus datos, la notificaré a la Agencia de Ciberseguridad del Estado,
+          a la Fiscalía General de la República y a las personas afectadas dentro de las <strong>72 horas</strong> siguientes a
+          conocerla.
         </p>
 
-        <h2>9. Tus derechos</h2>
+        <h2>7. Tus derechos y cómo ejercerlos</h2>
+        <p>Puedes pedirme, gratis:</p>
+        <ul>
+          <li><strong>Acceso:</strong> saber qué datos tuyos tengo y recibir una copia.</li>
+          <li><strong>Rectificación:</strong> corregir datos inexactos o incompletos.</li>
+          <li><strong>Cancelación (borrado) y olvido:</strong> que elimine tus datos.</li>
+          <li><strong>Oposición y limitación:</strong> que deje de usarlos o los use solo para ciertos fines.</li>
+          <li><strong>Portabilidad:</strong> recibirlos en un formato que puedas llevar a otro servicio.</li>
+          <li><strong>Retirar tu consentimiento</strong> cuando quieras, sin efecto sobre lo ya hecho.</li>
+        </ul>
         <p>
-          Puedes pedirme en cualquier momento <strong>acceder</strong> a los datos que tengo de
-          ti, <strong>corregirlos</strong> o <strong>eliminarlos</strong>. Si te suscribiste al
-          boletín, cada correo incluye un enlace para <strong>cancelar</strong> al instante.
-          Para cualquier otra solicitud, escríbeme a{" "}
-          <a href={`mailto:${CONTACTO}`}>{CONTACTO}</a> y la atenderé.
+          <strong>Cómo:</strong> escríbeme a <a href={`mailto:${CONTACTO}`}>{CONTACTO}</a> diciendo quién eres y cómo
+          responderte, qué derecho quieres ejercer y sobre qué datos. Para protegerte, puedo pedirte una prueba de que eres
+          la persona titular (por ejemplo, que escribas desde el mismo correo que usaste). Es gratis; solo si pides copias
+          físicas o envíos podría cobrarse el costo de reproducción o envío.
+        </p>
+        <ul>
+          <li><strong>Boletín:</strong> cada correo trae un enlace para darte de baja al instante.</li>
+          <li><strong>Aportes al asistente:</strong> los borras al instante con tu código (sección 3).</li>
+          <li><strong>Retirar un consentimiento en otro caso:</strong> lo atiendo en un máximo de 5 días hábiles.</li>
+          <li><strong>Cualquier otra solicitud:</strong> te respondo en un máximo de 20 días hábiles (se puede prorrogar hasta otros 20 por causa justificada, y te avisaré). Si no puedo atenderla, te explico por escrito el motivo.</li>
+        </ul>
+        <p>
+          Si crees que no atendí bien tu solicitud, puedes presentar una denuncia ante la{" "}
+          <strong>Agencia de Ciberseguridad del Estado (ACE)</strong>, que es la autoridad en esta materia.
         </p>
 
-        <h2>10. Visitantes de otros países</h2>
+        <h2>8. Menores de edad</h2>
         <p>
-          Si me visitas desde la Unión Europea u otra región con normativa propia (como el
-          RGPD), se respetan los mismos principios descritos aquí: minimización, consentimiento
-          para el boletín, seguridad y tus derechos de acceso y eliminación.
+          El sitio no está dirigido a niñas, niños ni adolescentes. Si eres menor de edad, pide a tu madre, padre o tutor que
+          te acompañe antes de dejar datos.
         </p>
 
-        <h2>11. Cambios a este aviso</h2>
+        <h2>9. Visitas desde otros países</h2>
         <p>
-          Si actualizo este aviso, cambiaré la fecha del encabezado. Te recomiendo revisarlo
-          de vez en cuando.
+          Este aviso está pensado para la ley salvadoreña. Si me escribes desde otro país, puedes pedirme lo mismo por el mismo
+          medio.
+        </p>
+
+        <h2>10. Cambios a este aviso</h2>
+        <p>
+          Si algo importante cambia, actualizo la fecha y la versión que ves arriba. Si el cambio afecta a quienes están
+          suscritos, también se lo aviso por correo.
+        </p>
+
+        <h2>11. Marco legal</h2>
+        <p>
+          Este aviso está redactado teniendo presente la <strong>Ley para la Protección de Datos Personales</strong> de El
+          Salvador (Decreto Legislativo n.° 144 de 2024) y su reforma (Decreto Legislativo n.° 659 de 2026). Sigue en revisión
+          y puede ajustarse.
         </p>
       </div>
     </div>

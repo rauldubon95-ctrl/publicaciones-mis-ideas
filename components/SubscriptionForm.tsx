@@ -1,4 +1,5 @@
 "use client";
+import AvisoRecoleccion from "./AvisoRecoleccion";
 import { useState } from "react";
 
 type Estado = "idle" | "enviando" | "ok" | "error";
@@ -120,6 +121,11 @@ export default function SubscriptionForm({ variant = "default" }: { variant?: Va
           </svg>
           <span>No enviamos spam. Puedes darte de baja cuando quieras.</span>
         </p>
+        <AvisoRecoleccion
+          finalidad="boletin"
+          className={`${helperStyles} mt-1`}
+          enlaceClassName="underline underline-offset-2 hover:opacity-80"
+        />
       </form>
     );
   }
@@ -180,6 +186,11 @@ export default function SubscriptionForm({ variant = "default" }: { variant?: Va
       <p className={helperStyles}>
         No enviamos spam. Puedes darte de baja cuando quieras.
       </p>
+      <AvisoRecoleccion
+        finalidad="boletin"
+        className={helperStyles.replace("mt-2", "mt-0")}
+        enlaceClassName="underline underline-offset-2 hover:opacity-80"
+      />
     </form>
   );
 }

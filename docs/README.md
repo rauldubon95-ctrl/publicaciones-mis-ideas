@@ -5,6 +5,7 @@
 | [`arquitectura.md`](arquitectura.md) | Componentes, flujos de datos y hoja de ruta |
 | [`decisiones.md`](decisiones.md) | Decisiones de diseño con su porqué (incluidas las revertidas) |
 | [`seguridad.md`](seguridad.md) | Postura de seguridad y cómo se trabaja con IA |
+| [`privacidad-y-datos.md`](privacidad-y-datos.md) | Cómo se tratan los datos personales, plazos de conservación y la retroalimentación del asistente con consentimiento |
 | [`proceso-con-ia.md`](proceso-con-ia.md) | **Cómo se construyó el sitio con IA**: reparto de papeles, reglas, verificación, cronología y errores |
 | [`diseno/`](diseno) | Diseños documentados que aún no se han implementado |
 | [`editorial/`](editorial) | Plan de crecimiento y propuestas editoriales (títulos y series) |

@@ -4,15 +4,8 @@ import { createHmac } from "crypto";
 import { d1SyncSecret } from "@/lib/secrets";
 import { fetchConTimeout } from "@/lib/timeout";
 import { quitarImagenesMarkdown } from "@/lib/markdownSeguro";
+import { workerUrl } from "@/lib/workerUrl";
 
-const WORKER_URL = (() => {
-  const url = process.env.WORKER_URL;
-  if (!url) {
-    console.warn("[d1sync] WORKER_URL no configurada — usando fallback hardcoded. Configúrala en Vercel.");
-    return "https://sociologia.raul-dubon95.workers.dev";
-  }
-  return url;
-})();
 const SYNC_MESSAGE = "d1-sync-v1";
 
 export interface SyncPayload {
@@ -41,6 +34,11 @@ export async function syncPublicacionToD1(
 ): Promise<boolean> {
   const secret = d1SyncSecret();
   if (!secret) return false;
+  const base = workerUrl();
+  if (!base) {
+    console.error("[d1sync] WORKER_URL no está configurada: no se sincroniza", payload.slug);
+    return false;
+  }
 
   // Regla central (auditoría dic-2026): lo premium no se indexa, y si ya
   // estaba indexado se retira. Está aquí y no en cada llamador para que
@@ -62,7 +60,7 @@ export async function syncPublicacionToD1(
   };
 
   try {
-    const res = await fetchConTimeout(`${WORKER_URL}/sync`, {
+    const res = await fetchConTimeout(`${base}/sync`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",

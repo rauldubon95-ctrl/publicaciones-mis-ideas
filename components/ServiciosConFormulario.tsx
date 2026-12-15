@@ -1,5 +1,6 @@
 "use client";
 import { useState, useEffect, useCallback, useRef } from "react";
+import AvisoRecoleccion from "./AvisoRecoleccion";
 
 interface Servicio {
   id: string;
@@ -366,9 +367,7 @@ export default function ServiciosConFormulario({ servicios }: Props) {
                 </button>
               </div>
 
-              <p className="text-xs text-zinc-500 text-center">
-                Tu información es confidencial y solo se usará para responder tu consulta.
-              </p>
+              <AvisoRecoleccion finalidad="cotizacion" className="text-xs text-zinc-500 text-center" />
             </form>
       </dialog>
     </>

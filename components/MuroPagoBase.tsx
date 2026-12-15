@@ -1,6 +1,7 @@
 "use client";
 import { useId, useState } from "react";
 import PagoSeguroInfo from "./PagoSeguroInfo";
+import AvisoRecoleccion from "./AvisoRecoleccion";
 import PrecioConConversionClient from "./PrecioConConversionClient";
 
 // Base compartida de los muros de pago (artículos, libros, recursos, dashboards).
@@ -196,6 +197,7 @@ export default function MuroPagoBase({
         <p className="text-center text-xs text-zinc-500 pt-2">
           Serás redirigido a PayPal para completar el pago
         </p>
+        <AvisoRecoleccion finalidad="compra" className="text-center text-xs text-zinc-500" />
       </form>
 
       <div className="max-w-sm mx-auto mt-6">

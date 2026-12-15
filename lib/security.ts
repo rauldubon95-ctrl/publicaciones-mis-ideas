@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { NextRequest } from "next/server";
+import { huella } from "@/lib/huella";
 
 // ──────────────────────────────────────────
 // Tipos de evento
@@ -31,9 +32,8 @@ export function getIp(req: NextRequest): string {
 // ──────────────────────────────────────────
 async function hashIpForLog(ip: string): Promise<string> {
   if (ip === "unknown") return "unknown";
-  const data = new TextEncoder().encode(ip);
-  const buf = await globalThis.crypto.subtle.digest("SHA-256", data);
-  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("").slice(0, 16);
+  // Huella con clave secreta (no un SHA-256 simple, que se invierte por fuerza bruta).
+  return huella(ip, "evento", 16);
 }
 
 export async function registrarEvento(
@@ -82,11 +82,14 @@ export async function checkRateLimitDb(
   ruta: string,
   config: RateLimitConfig
 ): Promise<RateLimitResult> {
-  const clave = `${ip}:${ruta}`;
+  // El primer argumento puede ser una IP o un correo (límites por comprador). En la
+  // base de datos NUNCA se guarda en claro: la clave lleva una huella con secreto.
   const ahora = new Date();
   const failBehavior = config.failBehavior ?? "open";
 
   try {
+    const clave = `${await huella(ip, "limite")}:${ruta}`;
+    limpiezaOportunista();
     const registro = await prisma.rateLimitDb.findUnique({ where: { clave } });
 
     // Si está bloqueado proactivamente
@@ -265,16 +268,37 @@ export function esScanPath(pathname: string): boolean {
 }
 
 // ──────────────────────────────────────────
-// Limpieza periódica de registros expirados
-// (llamar ocasionalmente desde setup-storage o similar)
+// Limpieza de datos con plazo de conservación
+// Plazos (los mismos que declara /privacidad):
+//   · límites de uso (RateLimitDb)            → ~1 hora tras vencer la ventana
+//   · eventos de seguridad                    → 30 días
+//   · huella de IP en las vistas              → > 24 horas (solo hace falta 4 h para
+//                                               no contar dos veces la misma vista;
+//                                               los conteos por país/dispositivo se conservan)
+//   · huella de IP en solicitudes de cotización → 30 días
+// La ejecuta el cron diario y, de respaldo, cualquier instancia con tráfico (1 vez cada
+// 6 horas), para que el plazo se cumpla aunque el cron esté inactivo.
 // ──────────────────────────────────────────
-export async function limpiarRateLimitsExpirados(): Promise<void> {
-  try {
-    const hace1hora = new Date(Date.now() - 60 * 60 * 1000);
-    await prisma.rateLimitDb.deleteMany({ where: { resetAt: { lt: hace1hora } } });
-    const hace30dias = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
-    await prisma.eventoSeguridad.deleteMany({ where: { creadoAt: { lt: hace30dias } } });
-  } catch {
-    // silencioso
-  }
+export async function limpiarDatosVencidos(): Promise<void> {
+  const hora = 60 * 60 * 1000;
+  const ahora = Date.now();
+  const hace = (ms: number) => new Date(ahora - ms);
+  const tareas = [
+    prisma.rateLimitDb.deleteMany({ where: { resetAt: { lt: hace(hora) } } }),
+    prisma.eventoSeguridad.deleteMany({ where: { creadoAt: { lt: hace(30 * 24 * hora) } } }),
+    prisma.vistaPublicacion.updateMany({ where: { ipHash: { not: null }, creadoAt: { lt: hace(24 * hora) } }, data: { ipHash: null } }),
+    prisma.vistaRecurso.updateMany({ where: { ipHash: { not: null }, creadoAt: { lt: hace(24 * hora) } }, data: { ipHash: null } }),
+    prisma.vistaComic.updateMany({ where: { ipHash: { not: null }, creadoAt: { lt: hace(24 * hora) } }, data: { ipHash: null } }),
+    prisma.solicitudCotizacion.updateMany({ where: { ipHash: { not: null }, creadoAt: { lt: hace(30 * 24 * hora) } }, data: { ipHash: null } }),
+  ];
+  // Cada tarea es independiente: que una falle no impide las demás.
+  await Promise.allSettled(tareas);
+}
+
+let ultimaLimpieza = 0;
+function limpiezaOportunista(): void {
+  const ahora = Date.now();
+  if (ahora - ultimaLimpieza < 6 * 60 * 60 * 1000) return;
+  ultimaLimpieza = ahora;
+  void limpiarDatosVencidos().catch(() => {});
 }
