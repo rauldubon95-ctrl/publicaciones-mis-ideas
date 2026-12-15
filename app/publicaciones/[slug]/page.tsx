@@ -148,20 +148,12 @@ export default async function PublicacionPage({ params, searchParams }: Props) {
   // Borrador: solo el admin puede verlo
   if (!publicacion.publicado && !adminOk) notFound();
 
-  const enSerie = serieDePublicacion(slug);
+  // La serie (si el autor asignó una) ya trae títulos y orden de los capítulos
+  // PUBLICADOS, así que anterior/siguiente saltan borradores sin otra consulta.
+  const enSerie = await serieDePublicacion(slug);
   const slugsSerie = enSerie ? enSerie.serie.capitulos.map((c) => c.slug) : [];
-  const vecinos = enSerie
-    ? await prisma.publicacion.findMany({
-        where: {
-          publicado: true,
-          slug: { in: [enSerie.anterior?.slug, enSerie.siguiente?.slug].filter((x): x is string => !!x) },
-        },
-        select: { slug: true, titulo: true },
-      })
-    : [];
-  const tituloVecino = Object.fromEntries(vecinos.map((v) => [v.slug, v.titulo]));
-  const anterior = enSerie?.anterior && tituloVecino[enSerie.anterior.slug] ? enSerie.anterior : null;
-  const siguiente = enSerie?.siguiente && tituloVecino[enSerie.siguiente.slug] ? enSerie.siguiente : null;
+  const anterior = enSerie?.anterior ?? null;
+  const siguiente = enSerie?.siguiente ?? null;
   const minutos = minutosDeTexto(caracteresLegibles(publicacion.contenido));
   // La etiqueta que repite el nombre de la categoría ("Reflexión" / "reflexión") sobra.
   const etiquetas = publicacion.etiquetas.filter(
@@ -400,7 +392,7 @@ export default async function PublicacionPage({ params, searchParams }: Props) {
                           <span aria-hidden="true">← </span>Anterior · {rotuloCapitulo(enSerie.serie, enSerie.indice - 1)}
                         </span>
                         <span className="mt-1 block font-serif text-lg leading-snug text-zinc-900 group-hover:underline underline-offset-4 decoration-1 text-balance">
-                          {tituloVecino[anterior.slug]}
+                          {anterior.titulo}
                         </span>
                       </Link>
                     )}
@@ -410,7 +402,7 @@ export default async function PublicacionPage({ params, searchParams }: Props) {
                           Siguiente · {rotuloCapitulo(enSerie.serie, enSerie.indice + 1)}<span aria-hidden="true"> →</span>
                         </span>
                         <span className="mt-1 block font-serif text-lg leading-snug text-zinc-900 group-hover:underline underline-offset-4 decoration-1 text-balance">
-                          {tituloVecino[siguiente.slug]}
+                          {siguiente.titulo}
                         </span>
                       </Link>
                     )}

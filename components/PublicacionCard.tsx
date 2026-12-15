@@ -23,8 +23,10 @@ interface Props {
 // arriba, la serie a la que pertenece el texto (o su categoría). Toda la
 // tarjeta es clicable mediante un único enlace "estirado" sobre el título
 // (un solo destino por tarjeta para lectores de pantalla y teclado).
-export default function PublicacionCard({ publicacion: p, minutos, variante = "grid" }: Props) {
-  const enSerie = serieDePublicacion(p.slug);
+export default async function PublicacionCard({ publicacion: p, minutos, variante = "grid" }: Props) {
+  // Las series salen de la base de datos; obtenerSeries() está memoizada por
+  // petición, así que 12 tarjetas hacen UNA sola consulta.
+  const enSerie = await serieDePublicacion(p.slug);
   const href = `/publicaciones/${p.slug}`;
   const fecha = p.publicadoAt ? new Date(p.publicadoAt) : null;
 

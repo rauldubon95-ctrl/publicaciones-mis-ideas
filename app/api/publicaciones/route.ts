@@ -3,6 +3,7 @@ import { isAdminAuthorized, unauthorizedResponse } from "@/lib/adminAuth";
 import { prisma } from "@/lib/prisma";
 import { toSlug } from "@/lib/utils";
 import { checkRateLimitDb, getIp } from "@/lib/security";
+import { ErrorSeries, aplicarAsignacion, invalidarCacheSeries, parsearAsignacion } from "@/lib/seriesAdmin";
 
 const MAX_LIMIT = 100;
 const DEFAULT_LIMIT = 50;
@@ -81,6 +82,16 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "El resumen no debe superar 600 caracteres" }, { status: 400 });
   }
 
+  // Serie: la decisión del autor (independiente / existente / nueva). Se valida
+  // antes de crear el texto.
+  let asignacionSerie;
+  try {
+    asignacionSerie = parsearAsignacion((body as Record<string, unknown>).serie);
+  } catch (err) {
+    if (err instanceof ErrorSeries) return NextResponse.json({ error: err.message }, { status: err.status });
+    throw err;
+  }
+
   const finalSlug = toSlug(slug || titulo);
 
   const existente = await prisma.publicacion.findUnique({ where: { slug: finalSlug } });
@@ -132,6 +143,19 @@ export async function POST(req: NextRequest) {
         : undefined,
     },
   });
+
+  if (asignacionSerie) {
+    try {
+      await aplicarAsignacion(publicacion.id, asignacionSerie);
+    } catch (err) {
+      if (!(err instanceof ErrorSeries)) throw err;
+      return NextResponse.json(
+        { error: `El texto se guardó, pero no se pudo asignar la serie: ${err.message}` },
+        { status: 409 }
+      );
+    }
+  }
+  invalidarCacheSeries();
 
   return NextResponse.json(publicacion, { status: 201 });
 }

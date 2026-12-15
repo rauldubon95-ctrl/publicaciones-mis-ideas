@@ -10,7 +10,8 @@ export default async function JsonLd({ data }: Props) {
     <script
       type="application/ld+json"
       nonce={nonce}
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(data) }}
+      // "<" escapado: un título con "</script>" no puede cerrar la etiqueta (sigue siendo JSON válido).
+      dangerouslySetInnerHTML={{ __html: JSON.stringify(data).replace(/</g, "\\u003c") }}
     />
   );
 }
