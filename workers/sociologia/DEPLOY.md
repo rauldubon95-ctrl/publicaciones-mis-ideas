@@ -1,108 +1,76 @@
-# Instrucciones de despliegue — Worker sociologia v2
+# Despliegue del Worker `sociologia`
 
-## Requisitos previos
+El Worker de IA vive en `workers/sociologia/`. Arquitectura y rol dentro del sistema:
+[`../../docs/arquitectura.md`](../../docs/arquitectura.md).
 
-- Node.js >= 18
-- Wrangler CLI: `npm install -g wrangler`
-- Cuenta Cloudflare autenticada: `wrangler login`
+## Despliegue normal
 
----
+Cloudflare está conectado al repositorio y **despliega solo** cuando llega a `main` un
+cambio dentro de `workers/sociologia/**`. Por eso ese cambio se revisa y aprueba a mano
+antes de integrarse (ver [`../../AGENTS.md`](../../AGENTS.md)).
 
-## 1. Desplegar el Worker (Phase 1 + 2)
+Antes de proponer el cambio:
 
 ```bash
 cd workers/sociologia
-npm install
-wrangler deploy
+npm ci
+npx tsc --noEmit
+npx wrangler deploy --dry-run     # valida la configuración sin desplegar
 ```
 
-Esto despliega el Worker en: `https://sociologia.raul-dubon95.workers.dev`
-
----
-
-## 2. Crear el índice Vectorize (Phase 3 — una vez)
+## Despliegue manual (primera vez o recuperación)
 
 ```bash
-wrangler vectorize create sociologia-embeddings --dimensions=1024 --metric=cosine
+cd workers/sociologia
+npm ci
+npx wrangler login
+npx wrangler deploy
 ```
 
-Después de crearlo, descomentar el binding en `wrangler.toml`:
+## Recursos que necesita
 
-```toml
-[[vectorize]]
-binding = "VECTORIZE"
-index_name = "sociologia-embeddings"
-```
+Se crean una vez en tu cuenta de Cloudflare y sus identificadores se anotan en
+`wrangler.toml` (esos identificadores no son secretos):
 
-Luego volver a desplegar:
+| Recurso | Binding | Para qué |
+|---|---|---|
+| Workers AI | `AI` | Chat y embeddings |
+| D1 | `DB` | Corpus del asistente (FTS5) |
+| KV | `RATE_LIMIT` | Límites de uso y telemetría |
+| Vectorize | `VECTORIZE` | Recuperación semántica (1024 dimensiones, métrica coseno) |
 
 ```bash
-wrangler deploy
+npx wrangler vectorize create <nombre-del-indice> --dimensions=1024 --metric=cosine
 ```
 
----
+## Secretos
 
-## 3. Poblar Vectorize con embeddings (Phase 3 — una vez)
-
-El endpoint `POST /embed` procesa en batches de 10. Llamarlo repetidamente hasta completar los 1288 documentos.
-
-**Obtener el admin key** (es el mismo `premium_master_token` en KV):
+Se configuran con Wrangler (o en el panel de Cloudflare), **nunca en el repositorio**:
 
 ```bash
-wrangler kv key get --namespace-id=2f279c63ddbf45f19aaf55a02d290b47 "premium_master_token"
+npx wrangler secret put SESSION_SIGNING_SECRET
+npx wrangler secret put D1_SYNC_SECRET
 ```
 
-**Llamar en loop** (desde terminal o script):
+`SESSION_SIGNING_SECRET` y `D1_SYNC_SECRET` deben tener **el mismo valor** que las variables
+del mismo nombre en Vercel: son dos almacenes independientes y configurar uno no propaga al
+otro.
+
+## Poblar el índice semántico
+
+Tras crear el índice, o al cambiar el modelo de embeddings o el corpus, hay que
+**re-vectorizar**. Se hace desde el panel de administración del sitio
+(`/admin/embed-backfill`), con la sesión del administrador. Es reanudable.
+
+## Verificar
 
 ```bash
-# Bash loop — llama hasta que devuelva status: "completo"
-while true; do
-  STATUS=$(curl -s -X POST https://sociologia.raul-dubon95.workers.dev/embed \
-    -H "X-Admin-Key: TU_TOKEN_AQUI" | python3 -c "import sys,json; d=json.load(sys.stdin); print(d.get('status',''))")
-  echo "Estado: $STATUS"
-  if [ "$STATUS" = "completo" ]; then break; fi
-  sleep 2
-done
-```
-
-Cada llamada procesa 10 documentos. Con 1288 documentos se necesitan ~129 llamadas.
-
----
-
-## 4. Verificar el Worker
-
-```bash
-# Health check
-curl -X POST https://sociologia.raul-dubon95.workers.dev \
+curl -s -X POST "$WORKER_URL" \
   -H "Content-Type: application/json" \
   -d '{"pregunta":"hola"}'
-
-# Query real
-curl -X POST https://sociologia.raul-dubon95.workers.dev \
-  -H "Content-Type: application/json" \
-  -d '{"pregunta":"¿Qué dice Raúl Dubón sobre la sociología?"}'
 ```
 
----
+## Volver atrás
 
-## 5. Rollback rápido
-
-Si el nuevo Worker tiene problemas, el Worker anterior sigue en Cloudflare hasta que se sobreescriba. Para revertir:
-
-```bash
-git checkout 1a08f87 -- workers/sociologia/src/
-wrangler deploy
-```
-
----
-
-## Variables de entorno / secretos
-
-No hay secretos en `wrangler.toml`. Los valores sensibles viven en KV:
-
-| Clave KV | Descripción |
-|---|---|
-| `premium_master_token` | Token premium + admin key |
-| `embed_progress` | Progreso del batch de embeddings (auto-generado) |
-| `telemetry:{fecha}` | Eventos de telemetría por día |
-| `rl:{ip}:{fecha}` | Contadores de rate limit por IP |
+Revierte el *commit* en `main` (el despliegue se repite solo) o, en emergencia, usa
+`npx wrangler rollback` para volver a una versión anterior del Worker.

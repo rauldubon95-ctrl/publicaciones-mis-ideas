@@ -30,16 +30,22 @@
 
 ---
 
-## 3. Vulnerabilidades conocidas (al 2026-06-05)
+## 3. Cómo leer `npm audit`
 
-`npm audit` reporta **4 moderadas, todas transitivas** (piezas de tus piezas):
+`npm audit` lista avisos de seguridad de las piezas que usas **y de las piezas de tus
+piezas** (transitivas). No todos los avisos son igual de urgentes:
 
-| Pieza | Llega vía | Nota |
-|---|---|---|
-| `postcss` (<8.5.10) | `next` | XSS solo al estilizar CSS de terceros — no aplica a tu uso |
-| `uuid` (<11.1.1) | `exceljs` | bounds check en un caso de `uuid` que no ejecutas |
+1. **¿Es alcanzable?** Un aviso sobre una función que tu código nunca llama (o que solo
+   corre en tiempo de build) pesa mucho menos que uno sobre una ruta pública.
+2. **¿Quién lo arregla?** Si la pieza vulnerable llega a través de otra, se resuelve
+   subiendo esa otra, o fijando una versión segura con `overrides` en `package.json`.
+3. **No uses `npm audit fix --force` a ciegas**: puede «arreglar» degradando o saltando
+   versiones mayores. Lee primero qué propone.
+4. **Gate en CI**: el flujo `supply-chain.yml` falla ante avisos de severidad alta o
+   crítica; los moderados e informativos se revisan en la ronda mensual.
 
-**No** se arreglan con `--force` (degradaría Next.js a v9). Se resuelven **subiendo Next.js y exceljs** a versiones nuevas cuando toque (ver proceso abajo). Riesgo real: **bajo**.
+Los hallazgos concretos de cada momento se gestionan en el canal de seguridad (ver
+`SECURITY.md`), no en este documento.
 
 ---
 

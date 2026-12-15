@@ -1,6 +1,6 @@
 // ─────────────────────────────────────────────────────────────
 // Worker de embeddings — se invoca UNA vez para poblar Vectorize
-// URL: POST /embed  (requiere header X-Admin-Key)
+// URL: POST /embed  (requiere header X-Premium-Token)
 //
 // Procesa documentos en batches de 10, guarda progreso en KV
 // para ser reanudable si se interrumpe
@@ -29,14 +29,10 @@ export async function handleEmbedRequest(
     );
   }
 
-  // Auth unificada con el chat: acepta X-Admin-Key (legado, HMAC estático)
-  // o X-Premium-Token (nuevo, con expiración). validarTokenPremium ya maneja
-  // ambos formatos y usa el mismo SESSION_SIGNING_SECRET que el chat — si el
-  // chat autentica bien, el backfill también.
-  const adminKey =
-    request.headers.get("X-Admin-Key") ??
-    request.headers.get("X-Premium-Token");
-  const autorizado = await validarTokenPremium(adminKey, env);
+  // Auth unificada con el chat: token con expiración en X-Premium-Token,
+  // validado con el mismo SESSION_SIGNING_SECRET — si el chat autentica bien
+  // como admin, el backfill también.
+  const autorizado = await validarTokenPremium(request.headers.get("X-Premium-Token"), env);
   if (!autorizado) {
     return new Response(JSON.stringify({ error: "No autorizado" }), { status: 401 });
   }

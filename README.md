@@ -1,179 +1,125 @@
-# Mis Ideas — Plataforma de divulgación de Raúl Dubón
+# rauldubon.org — plataforma académica personal, construida con IA
 
-Plataforma web personal para publicar reflexiones, artículos académicos, recursos educativos y cómics. Incluye un asistente de IA especializado en ciencias sociales, construido sobre infraestructura propia.
+Sitio web de **Raúl Dubón** (sociólogo y analista político) para publicar artículos, series
+de textos, libros, recursos, cómics y tableros de datos, con un **asistente de IA** que
+responde sobre sus publicaciones.
 
 **Producción:** [rauldubon.org](https://rauldubon.org)
 
-> **Estado técnico vigente:** `CLAUDE.md` (fuente de verdad). Este README es una introducción; el material de diseño antiguo está en `docs/archivo/` y **no** describe producción.
+Lo que hace especial a este repositorio no es solo el sitio, sino **cómo se construyó**: por
+una sola persona, en pareja con [Claude Code](https://claude.com/claude-code), con un método
+pensado para que el trabajo con IA sea **verificable y seguro**. Todo ese proceso está
+documentado aquí.
+
+> **English summary.** Personal academic platform (Next.js 16, Supabase, Cloudflare Workers AI)
+> built by a sociologist, pair-programming with Claude Code. The repo documents the
+> *process*: persistent AI context files, branch-per-session, human approval before
+> production, verification against real systems, and the lessons from what went wrong.
+> Start with [`docs/proceso-con-ia.md`](docs/proceso-con-ia.md) (Spanish).
 
 ---
 
-## Stack tecnológico
+## Qué incluye
+
+- **Publicaciones y series.** Artículos en Markdown con categorías y etiquetas; *series* de
+  textos que el autor decide agrupar (capítulos de un libro por entregas) desde un panel.
+- **Libros, recursos HTML, cómics y tableros de datos**, gratuitos o de pago.
+- **Pagos con PayPal** con enlaces de acceso por correo, caducidad de accesos y webhooks
+  firmados e idempotentes. Donaciones.
+- **Asistente de IA** en un Cloudflare Worker: recuperación híbrida (léxica + semántica),
+  tres skills de análisis (sociológica, histórica, política) y regla de «no tengo
+  información» antes que improvisar.
+- **Panel de administración**: contenido, ventas, métricas, series, observabilidad.
+- **Suscripción por correo** con doble confirmación, servicios de consultoría con
+  cotizaciones, conversión de moneda *referencial*.
+- **SEO/GEO** cuidado (JSON-LD, sitemap, canonical) y **accesibilidad** auditada
+  automáticamente.
+
+## Cómo está hecho
 
 | Capa | Tecnología |
 |---|---|
-| Framework | Next.js 16 (App Router, Turbopack, TypeScript) + React 19 |
-| Base de datos | PostgreSQL vía Supabase |
-| ORM | Prisma |
-| Almacenamiento de archivos | Supabase Storage |
-| Estilos | Tailwind CSS 4 (tokens en `@theme`, sin `tailwind.config`) |
-| Deploy | Vercel |
-| IA / Edge computing | Cloudflare Workers + Workers AI |
-| Base de datos del Worker | Cloudflare D1 (SQLite) |
-| Rate limiting | Cloudflare KV |
+| Web | Next.js 16 (App Router, Turbopack), React 19, TypeScript, Tailwind CSS 4 |
+| Datos | PostgreSQL (Supabase) con Prisma; Supabase Storage |
+| IA | Cloudflare Workers + Workers AI (Llama 3.1 8B), D1 (FTS5), Vectorize, KV |
+| Pagos y correo | PayPal Orders API v2, Resend |
+| Despliegue | Vercel (web) y Cloudflare (Worker), automáticos desde `main` |
+| Calidad | GitHub Actions (auditoría de dependencias, revisión asistida), Dependabot |
 
----
+Diagrama y detalle en [`docs/arquitectura.md`](docs/arquitectura.md); las razones de cada
+decisión, en [`docs/decisiones.md`](docs/decisiones.md).
 
-## Funcionalidades del sitio
+## El proceso asistido por IA
 
-### Contenido público
-- **Publicaciones** — artículos con contenido Markdown, categorías, etiquetas y reacciones (👍 ❤️ 💡)
-- **Recursos HTML** — documentos académicos descargables con tracking de descargas
-- **Cómics** — visor de cómics por página con Supabase Storage
-- **Comentarios anidados** — sistema de comentarios en publicaciones con hilos
-- **Tarjeta de autor** — presentación del autor en cada publicación
-- **Tracking de visitas** — deduplicación por IP para métricas reales
+El método se resume en cuatro ideas (desarrolladas en
+[`docs/proceso-con-ia.md`](docs/proceso-con-ia.md)):
 
-### Panel de administración (`/admin`)
-- Crear, editar y eliminar publicaciones, recursos y cómics
-- Importar documentos Word (.docx) y exportarlos como PDF maquetado
-- Upload directo de imágenes desde el navegador a Supabase Storage
-- Dashboard de métricas: visitas, descargas, reacciones por contenido
-- Moderación de comentarios
-- Log de eventos de seguridad
+1. **Memoria persistente en el repositorio.** [`CLAUDE.md`](CLAUDE.md) describe el proyecto y
+   sus reglas técnicas; [`AGENTS.md`](AGENTS.md) define cómo trabajar (reglas duras y
+   misiones por sesión). Cada error costoso se convierte en una regla escrita.
+2. **Una rama por sesión y aprobación humana antes de producción.** La IA propone y
+   prueba; el autor decide y aprueba. Nada llega a `main` sin su OK.
+3. **Verificar contra el sistema real**: base de datos local para ensayar migraciones,
+   navegador automatizado para recorrer los flujos, auditoría de accesibilidad automática
+   y comprobación del despliegue en vivo, incluidos los casos de fallo.
+4. **Decir qué no se probó.** Cada entrega indica sus límites.
 
-### Seguridad
-- `proxy.ts` (antes `middleware.ts`) con detección de bots y scanners, CSP con nonce por petición y guardia criptográfica de `/api/admin`
-- Content Security Policy (CSP) estricta
-- Autenticación del panel admin con HMAC-SHA256 (sin dependencias externas de auth)
-- Headers de seguridad: HSTS, X-Frame-Options, X-Content-Type-Options
-- Protección contra prompt injection en el asistente de IA
-- Rate limiting por IP en el Worker
+Para dimensionar el trabajo (cifras a la fecha de este README; reproducibles con
+`git shortlog -sn main` y `git ls-files`): más de 90 *commits* en `main`, la mayoría
+escritos por Claude bajo supervisión; unas 27 000 líneas de TypeScript, 57 páginas y 76 rutas
+de API.
 
----
+## Seguridad
 
-## Asistente de IA — Cloudflare Worker "sociologia"
+El sitio maneja pagos, contenido de pago y un asistente público, por lo que la seguridad se
+trata como parte del diseño: defensa en profundidad, acceso a datos solo desde el servidor,
+seguridad por fila en todas las tablas, webhooks firmados, secretos fuera del repositorio y
+cadena de suministro vigilada. Descripción completa en
+[`docs/seguridad.md`](docs/seguridad.md). **Para reportar una vulnerabilidad:**
+[`SECURITY.md`](SECURITY.md).
 
-Este es el componente técnicamente más complejo del proyecto.
+## Ejecutar en local
 
-### Qué hace
-
-Un widget de chat flotante aparece en todas las páginas del sitio. Los visitantes pueden hacerle preguntas sobre los artículos y publicaciones de Raúl Dubón. El asistente responde basándose **únicamente** en los documentos académicos indexados, sin inventar información.
-
-### Arquitectura del Worker
-
-```
-Navegador del visitante
-        │
-        │  POST { pregunta }
-        ▼
-Cloudflare Worker "sociologia"
-  ├── Rate limiting (KV) ─── 5 consultas gratuitas/día por IP
-  ├── Validación de token premium (acceso ilimitado para el autor)
-  ├── Detección de prompt injection (16 patrones)
-  ├── Búsqueda semántica simplificada en D1
-  │     └── documentos indexados por palabras clave
-  └── Llama 3.1 8B Instruct (Workers AI)
-        └── Responde en español académico, máx. 250 palabras
-              └── Solo con el contexto encontrado en D1
-```
-
-### Por qué es significativo
-
-Conectar un LLM a una base de conocimiento propia no es trivial. El Worker resuelve varios problemas a la vez:
-
-**1. Especialización del modelo**
-Llama 3.1 8B es un modelo de propósito general. Para que responda *solo* sobre ciencias sociales y *solo* con las fuentes del autor, el Worker construye un prompt de sistema con instrucciones estrictas y el contexto recuperado de D1. Si no hay documentos relevantes, el modelo responde exactamente: *"No tengo información suficiente en mis fuentes actuales sobre ese tema."* — nunca inventa.
-
-**2. Búsqueda de contexto en D1**
-La base D1 contiene los documentos académicos indexados. El Worker extrae palabras clave de la pregunta del usuario, consulta D1 con matching por columna `palabras`, y construye un contexto de hasta 4 documentos (1.800 caracteres cada uno) para pasarle al modelo. El modelo solo "ve" ese contexto, no tiene acceso a internet ni a datos externos.
-
-**3. Rate limiting sin base de datos externa**
-El límite de 5 consultas gratuitas por día se implementa con Cloudflare KV usando una clave `rl:{ip}:{fecha}` con TTL de 24 horas. No requiere ninguna base de datos adicional ni servicio de terceros.
-
-**4. Sistema de acceso premium**
-El autor del sitio puede chatear sin límite. Cuando está logueado como admin en el panel, el frontend obtiene un token derivado criptográficamente del secreto de admin (HMAC-SHA256) desde `/api/asistente/token`. Ese token se envía como header `X-Premium-Token` al Worker, que lo valida contra el valor almacenado en KV y omite el rate limiting. El token nunca se expone en el código fuente ni en el frontend.
-
-**5. Protección contra prompt injection**
-16 patrones de regex detectan intentos de manipular al modelo (jailbreak, cambio de rol, solicitudes de revelar el system prompt, etc.). Las consultas que coinciden son rechazadas con HTTP 422 antes de llegar al LLM.
-
-**6. CORS controlado**
-El Worker solo acepta requests del dominio de producción y localhost. Cualquier otro origen recibe los mismos headers CORS pero las peticiones de dominios no autorizados no obtienen respuesta útil.
-
-### Variables de entorno del Worker (Cloudflare)
-
-| Binding | Tipo | Uso |
-|---|---|---|
-| `AI` | Workers AI binding | Inferencia con Llama 3.1 8B |
-| `DB` | D1 Database | Documentos académicos indexados |
-| `RATE_LIMIT` | KV Namespace | Rate limiting y token premium |
-
----
-
-## Variables de entorno del sitio (Vercel)
-
-| Variable | Requerida | Descripción |
-|---|---|---|
-| `DATABASE_URL` | Sí | URL de conexión a Supabase (pooler, puerto 6543) |
-| `DIRECT_URL` | Sí | URL directa a Supabase (puerto 5432, para migraciones) |
-| `ADMIN_PASSWORD` | Sí | Clave que se escribe en `/admin/login` |
-| `SESSION_SIGNING_SECRET` | Sí | Firma la cookie de sesión admin y el token premium del asistente (mismo valor en el Worker) |
-| `D1_SYNC_SECRET` | Sí | Autentica `/sync` y `/telemetria` del Worker (mismo valor en el Worker) |
-| `NEXT_PUBLIC_SUPABASE_URL` | Sí | URL pública del proyecto Supabase |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Sí | Clave anon de Supabase (solo para Storage) |
-| `SUPABASE_SERVICE_ROLE_KEY` | Sí | Clave de servicio (solo en servidor, nunca en frontend) |
-
-> `SESSION_SIGNING_SECRET` y `D1_SYNC_SECRET` deben ser idénticos en Vercel y en el Worker (son dos tablas de secretos independientes). La lista completa de variables está en `CLAUDE.md` §3.
-
----
-
-## Estructura del proyecto
-
-```
-app/
-├── admin/               # Panel de administración protegido
-├── api/
-│   ├── admin/           # Endpoints de gestión de contenido
-│   ├── asistente/token  # Token premium para el asistente de IA
-│   ├── comentarios/     # Sistema de comentarios
-│   ├── publicaciones/   # API pública de publicaciones
-│   ├── reacciones/      # Sistema de reacciones
-│   ├── recursos/        # API de recursos descargables
-│   └── track/           # Tracking de visitas y descargas
-├── comics/              # Sección de cómics
-├── publicaciones/       # Listado y detalle de artículos
-└── recursos/            # Sección de recursos HTML
-
-components/
-├── AsistenteChat.tsx    # Widget de chat con IA (flotante)
-├── Header.tsx
-├── Footer.tsx
-└── ...
-
-lib/
-├── auth.ts              # Autenticación HMAC-SHA256 (Edge-compatible)
-├── prisma.ts            # Cliente Prisma singleton
-├── security.ts          # Utilidades de seguridad
-└── adminAuth.ts         # Verificación de sesión admin
-
-proxy.ts                 # Bot detection, scan path blocking, CSP con nonce, auth guard /api/admin
-```
-
----
-
-## Desarrollo local
+Requisitos: Node 24 y una base PostgreSQL (local o Supabase).
 
 ```bash
 git clone https://github.com/rauldubon95-ctrl/publicaciones-mis-ideas
 cd publicaciones-mis-ideas
-npm install
+npm ci
+cp .env.example .env.local     # completa los valores (ver el archivo)
+npx prisma db push             # crea las tablas en tu base
+npm run dev                    # http://localhost:3000
 ```
 
-Crear `.env` con las variables listadas arriba, luego:
+Compuertas de calidad antes de proponer un cambio:
 
 ```bash
-npx prisma db push    # crea las tablas en Supabase
-npm run dev           # http://localhost:3000
+npx tsc --noEmit
+(cd workers/sociologia && npx tsc --noEmit)
+npm run build
 ```
 
-Panel admin: `http://localhost:3000/admin`
+> Las funciones de pago, correo y el asistente de IA necesitan credenciales de esos
+> servicios; sin ellas, el resto del sitio funciona.
+
+## Estructura
+
+```
+app/                páginas y rutas de API
+components/         interfaz
+lib/                lógica de dominio
+prisma/             esquema de datos
+migrations/sql/     migraciones versionadas
+workers/sociologia/ Worker de IA (Cloudflare)
+docs/               arquitectura, decisiones, seguridad, proceso, diseños y playbooks
+.github/            CI y Dependabot
+proxy.ts            capa de entrada: CSP con nonce, filtro de bots, guardia de /api/admin
+```
+
+## Licencia y contenido
+
+El **código** está bajo la licencia [Apache-2.0](LICENSE). Los textos publicados en el sitio,
+sus imágenes y la identidad personal del autor viven en la base de datos y el
+almacenamiento del sitio, no en este repositorio, y **no quedan cubiertos por esa
+licencia**. La carpeta `.agents/` contiene una *skill* de terceros
+([`modern-web-guidance`](https://github.com/GoogleChrome/modern-web-guidance), Apache-2.0).

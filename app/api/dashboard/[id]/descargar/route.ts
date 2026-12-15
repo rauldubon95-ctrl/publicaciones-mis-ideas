@@ -16,7 +16,7 @@ const XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.s
 // - Tableros premium: valida admin o cookie de acceso.
 // El servidor reenvía el archivo (stream) en vez de redirigir a la URL pública
 // del bucket, de modo que el enlace permanente nunca se entrega al cliente y no
-// puede recompartirse. Ver H1 en docs/auditoria-seguridad-2026-06-02.md.
+// puede recompartirse.
 export async function GET(req: NextRequest, { params }: Params) {
   const { id } = await params;
 

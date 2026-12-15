@@ -39,62 +39,37 @@ export async function checkRateLimit(
   }
 }
 
+// Valida el token premium del autor: "{hmac}.{jti}.{exp}".
+//
+// - El HMAC firma "premium-bypass-v1:{jti}:{exp}" con SESSION_SIGNING_SECRET.
+// - `exp` (ms epoch) va DENTRO de lo firmado, así que no se puede alargar.
+// - Se aceptan únicamente tokens con expiración. Ya no existen las vías heredadas
+//   (HMAC estático permanente ni token maestro guardado en KV): un token
+//   filtrado que no caduca nunca era justo lo que la expiración quería evitar.
+// - Sin SESSION_SIGNING_SECRET se rechaza todo (falla cerrado).
 export async function validarTokenPremium(
   token: string | null,
   env: Env
 ): Promise<boolean> {
   if (!token) return false;
 
-  // H2: solo SESSION_SIGNING_SECRET — sin fallback a ADMIN_SECRET
   const signingSecret = env.SESSION_SIGNING_SECRET;
-  if (signingSecret) {
-    try {
-      // C1: nuevo formato con expiración "{hmac}.{jti}.{exp}"
-      if (token.includes(".")) {
-        const parts = token.split(".");
-        if (parts.length === 3) {
-          const [hmac, jti, expStr] = parts;
-          const exp = parseInt(expStr, 10);
-          if (!isNaN(exp) && Date.now() <= exp) {
-            const expected = await computarHmac(signingSecret, `premium-bypass-v1:${jti}:${exp}`);
-            if (hmac.length === expected.length) {
-              let diff = 0;
-              for (let i = 0; i < hmac.length; i++) {
-                diff |= hmac.charCodeAt(i) ^ expected.charCodeAt(i);
-              }
-              if (diff === 0) return true;
-            }
-          }
-        }
-        // Token con puntos pero inválido o expirado
-        return false;
-      }
+  if (!signingSecret) return false;
 
-      // Formato legado: hex estático — backward-compat durante la transición.
-      // AsistenteChat refresca el token en cada cambio de ruta, así que los
-      // tokens viejos desaparecen rápido. Eliminar este bloque tras confirmar
-      // el despliegue completo.
-      const esperado = await computarHmac(signingSecret, "premium-bypass-v1");
-      if (token.length === esperado.length) {
-        let diff = 0;
-        for (let i = 0; i < token.length; i++) {
-          diff |= token.charCodeAt(i) ^ esperado.charCodeAt(i);
-        }
-        if (diff === 0) return true;
-      }
-    } catch {
-      // Continúa al fallback KV
-    }
-  }
+  const parts = token.split(".");
+  if (parts.length !== 3) return false;
 
-  // KV backward compat con el Worker v1 y PREMIUM_TOKEN legacy
+  const [hmac, jti, expStr] = parts;
+  const exp = parseInt(expStr, 10);
+  if (isNaN(exp) || Date.now() > exp) return false;
+
   try {
-    const esperado = await env.RATE_LIMIT.get("premium_master_token");
-    if (!esperado) return false;
-    if (token.length !== esperado.length) return false;
+    const expected = await computarHmac(signingSecret, `premium-bypass-v1:${jti}:${exp}`);
+    if (hmac.length !== expected.length) return false;
+    // Comparación en tiempo constante.
     let diff = 0;
-    for (let i = 0; i < token.length; i++) {
-      diff |= token.charCodeAt(i) ^ esperado.charCodeAt(i);
+    for (let i = 0; i < hmac.length; i++) {
+      diff |= hmac.charCodeAt(i) ^ expected.charCodeAt(i);
     }
     return diff === 0;
   } catch {

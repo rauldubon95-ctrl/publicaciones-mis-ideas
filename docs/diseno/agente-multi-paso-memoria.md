@@ -67,7 +67,7 @@ Paso 1: Clasificador (LLM barato, temp=0)
 
 ### Opción B — Multi-worker con orquestador (aplazada)
 
-Ver §17 de CLAUDE.md. Válida para escala real; hoy overkill.
+Ver «Hoja de ruta» en `docs/arquitectura.md`. Válida para escala real; hoy overkill.
 
 ---
 
@@ -211,4 +211,4 @@ Cuando llegue el momento (sesión dedicada):
 
 ---
 
-*Redactado sesión 36 (2026-09-09). Ver §17 del CLAUDE.md para la visión multi-worker (aplazada).*
+*Redactado sesión 36 (2026-09-09). Ver «Hoja de ruta» en `docs/arquitectura.md` para la visión multi-worker (aplazada).*
