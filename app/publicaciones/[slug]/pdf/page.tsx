@@ -1,8 +1,10 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { formatFecha } from "@/lib/utils";
 import ReactMarkdown from "react-markdown";
 import { urlTransformArticulo } from "@/lib/markdownSeguro";
+import { isAdminAuthorized } from "@/lib/adminAuth";
+import { tieneAccesoComprado } from "@/lib/accesoContenido";
 import type { Metadata } from "next";
 import PrintButton from "./PrintButton";
 
@@ -12,8 +14,11 @@ interface Props { params: Promise<{ slug: string }> }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
-  const p = await prisma.publicacion.findUnique({ where: { slug } });
-  return p ? { title: p.titulo } : {};
+  const p = await prisma.publicacion.findUnique({
+    where: { slug, publicado: true },
+    select: { titulo: true },
+  });
+  return p ? { title: p.titulo, robots: { index: false, follow: false } } : {};
 }
 
 export default async function PdfPage({ params }: Props) {
@@ -24,6 +29,15 @@ export default async function PdfPage({ params }: Props) {
   });
 
   if (!publicacion) notFound();
+
+  // SEGURIDAD: esta vista imprime el texto COMPLETO. Un artículo de pago solo
+  // la ve el admin o quien lo compró (misma regla que /publicaciones/[slug]).
+  // Antes no se comprobaba nada: cualquiera leía el artículo premium entero
+  // abriendo /publicaciones/<slug>/pdf (auditoría dic-2026).
+  if (publicacion.esPremium && (publicacion.precioCentavos ?? 0) > 0) {
+    const permitido = (await isAdminAuthorized()) || (await tieneAccesoComprado(publicacion.id));
+    if (!permitido) redirect(`/publicaciones/${slug}`);
+  }
 
   return (
     <>

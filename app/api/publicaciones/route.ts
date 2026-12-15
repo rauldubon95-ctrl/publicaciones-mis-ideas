@@ -26,14 +26,27 @@ export async function GET(req: NextRequest) {
   const page = Math.max(parseInt(params.get("page") ?? "1", 10) || 1, 1);
   const skip = (page - 1) * limit;
 
+  // SEGURIDAD: lista blanca de campos (select), nunca `include`/modelo entero.
+  // Un `include` devuelve TODAS las columnas, y `contenido` de un artículo de
+  // pago saldría completo a cualquiera que abra esta URL (salto del muro de
+  // pago, auditoría dic-2026). `contenido` y `resumenPublico` no se exponen
+  // aquí: el texto se sirve solo desde /publicaciones/[slug], que sí valida
+  // el acceso comprado/admin.
   const publicaciones = await prisma.publicacion.findMany({
     where: { publicado: true },
     orderBy: { publicadoAt: "desc" },
     take: limit,
     skip,
-    include: {
-      categoria: true,
-      etiquetas: { include: { etiqueta: true } },
+    select: {
+      id: true,
+      titulo: true,
+      slug: true,
+      resumen: true,
+      publicadoAt: true,
+      esPremium: true,
+      precioCentavos: true,
+      categoria: { select: { nombre: true, slug: true } },
+      etiquetas: { select: { etiqueta: { select: { nombre: true, slug: true } } } },
       _count: { select: { comentarios: true, reacciones: true } },
     },
   });

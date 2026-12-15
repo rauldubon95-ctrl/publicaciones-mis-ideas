@@ -30,7 +30,7 @@ Plataforma académica personal de Raúl Dubón. Publicaciones, recursos, cómics
 
 | Componente | Estado | Notas |
 |---|---|---|
-| ✅ Next.js app | Producción | Vercel, `main`. **Next.js 16.2.9** (migrado a la línea 16 en sesión 24; Turbopack por defecto) + React 19.2.x + **Tailwind 4.3.1**. El middleware ahora es **`proxy.ts`** (renombrado oficial de Next 16; misma lógica CSP/nonce + guard `/api/admin` + anti-bot, runtime Node). |
+| ✅ Next.js app | Producción | Vercel, `main`. **Next.js 16.4.6** (migrado a la línea 16 en sesión 24; Turbopack por defecto) + React 19.2.x + **Tailwind 4.3.1**. El middleware ahora es **`proxy.ts`** (renombrado oficial de Next 16; misma lógica CSP/nonce + guard `/api/admin` + anti-bot, runtime Node). |
 | ✅ Cloudflare Worker `sociologia` | Producción | Auto-deploy via Git integration. root dir: `workers/sociologia`. 3 skills activas. Modelo de chat: `@cf/meta/llama-3.1-8b-instruct-fp8-fast` (instruct, no-reasoning; el Gemma 4 de sesión 37 se revirtió en sesión 38 por romper el chat). Constante única `CHAT_MODEL` + helper `extraerRespuestaIA()` en `src/config.ts`. |
 | ✅ Skills: sociológica, histórica, política | Producción | `sociological-analysis`, `historical-analysis`, `political-analysis` en SkillRegistry |
 | ✅ Sync Supabase → D1 | Producción | Automático al publicar/despublicar + botón sync masivo en admin |
@@ -94,7 +94,7 @@ Plataforma académica personal de Raúl Dubón. Publicaciones, recursos, cómics
 | `PAYPAL_WEBHOOK_ID` | ID webhook en PayPal Dashboard | ✅ Sesión 12 |
 | `HEALTH_TOKEN` | Token para `/api/health` y `/api/health/deep` con métricas completas | Recomendado |
 | `CRON_SECRET` | Autentica el vigilante `/api/cron/health-check`. Vercel lo envía solo al cron diario. Sin él, el endpoint rechaza todo (401). Sesión 21. | Recomendado |
-| `INTERNAL_EVENT_TOKEN` | Token interno para `/api/seguridad/evento` | Recomendado |
+| `INTERNAL_EVENT_TOKEN` | **YA NO SE USA** (sesión 46: el endpoint `/api/seguridad/evento` se eliminó; `proxy.ts` escribe con `registrarEvento`). Se puede borrar de Vercel. | ❌ |
 | `WORKER_URL` | URL del Worker de IA (`https://sociologia.raul-dubon95.workers.dev`). Usada por `d1Sync.ts`, `healthChecks.ts`, `/api/chat` proxy y `proxy.ts` CSP. Si no está, fallback hardcoded con warn. **Configurar en Vercel.** Sesión 37. | ✅ Requerida |
 | `PREMIUM_TOKEN` | **ELIMINADO** 2026-05-24. No reconfigurar. | ❌ |
 | `STRIPE_*` | **ELIMINADOS** sesión 12. Quitar de Vercel. | ❌ |
@@ -380,6 +380,11 @@ WebhookEventoProcesado → eventId (PK), proveedor, tipoEvento — idempotencia 
 
 | Item | Detalle | Prioridad |
 |---|---|---|
+| Buckets `libros` y `datos` son **públicos** (sesión 46) | Los PDFs de pago (`libros/pdfs/<Date.now()>-<nombre>.pdf`) y los Excel premium (`datos/`) son descargables por quien conozca la ruta: el listado está cerrado y el proxy `/descargar` oculta la URL, pero la protección es por oscuridad (la ruta lleva un timestamp, no un UUID). Arreglo real: bucket privado `libros-privados` solo para PDFs (las portadas siguen públicas) + `createSignedUrl`/`download` con service role. Refactor mediano; decisión de producto. | Media |
+| Bucket duplicado `Comics` (sesión 46) | Existe `comics` (18 objetos, el real) y `Comics` con mayúscula (0 objetos, público): sobra. Borrarlo en Supabase Storage. | Baja |
+| Avisos `npm audit` moderados (web) | 4 moderados de la cadena `exceljs → archiver → glob/zip-stream/rimraf`; no alcanzables (solo se usa `xlsx.load`). El gate de CI es `high+`, no los cuenta. Se resuelven solos si exceljs publica una 4.5. | Baja |
+| `style-src 'unsafe-inline'` (CSP) | Único `unsafe-inline` que queda; Next/Tailwind inyectan estilos. Los scripts sí van con nonce. | Baja |
+| `iframe sandbox` de recursos HTML | `allow-same-origin allow-scripts` juntos permiten al HTML del recurso saltarse el sandbox. Hoy el HTML lo escribes tú (riesgo bajo); si algún día se aceptan recursos de terceros, quitar `allow-same-origin`. | Baja |
 | ✅ `D1_SYNC_SECRET` sincronizado | **Resuelto sesión 40**: `/admin/observabilidad` ya muestra telemetría (confirmado por el usuario). El secret quedó idéntico en Vercel y Cloudflare. | ✅ |
 | `/admin/metricas` en ceros | **Causa raíz encontrada sesión 37**: regex UUID en `/api/track` rechazaba todos los CUIDs de Prisma → 0 vistas registradas. Fix aplicado. Los datos empezarán a acumularse tras merge a main y redeploy. | ✅ Fix aplicado |
 | Más limpieza corpus D1 | **594 documentos reales** en `documentos` (D1 `llm_sociolog`). Sigue habiendo textos de baja calidad; el bug del agente de sesión 36 (improvisar panorama general) es SÍNTOMA de corpus ruidoso. Impacta directo en la calidad del asistente. | Alta |
@@ -480,6 +485,12 @@ WebhookEventoProcesado → eventId (PK), proveedor, tipoEvento — idempotencia 
 21. **Tiempo de lectura**: siempre con `lib/lectura.ts` (texto completo SIN imágenes markdown; las base64 inflaban 4×). Nunca estimarlo con el resumen.
 22. **`agentRules: false` en `next.config.mjs`**: Next 16.4 agrega por defecto un bloque al `AGENTS.md` del repo en cada `next dev`. Ese archivo es el plan maestro de agentes; no quitar la opción.
 23. **Vista previa local con datos reales** (los previews de Vercel no tienen DB): PostgreSQL 16 local (`/usr/lib/postgresql/16/bin`, datos en `/var/lib/postgresql/vista-data`, puerto 5433, solo TCP — la ruta del socket en el scratchpad es demasiado larga), `prisma db push`, y copiar el contenido PÚBLICO desde rauldubon.org con Playwright sin JavaScript (no suma visitas) + turndown. El entorno cloud `publicaciones-mis-ideas` (sesión 45) permite `rauldubon.org`. Nunca escribir en la base de producción para previsualizar.
+24. **Los artículos de pago NUNCA se indexan en D1** (sesión 46): el texto premium entraba al corpus del asistente y podía citarse gratis. La regla vive en `lib/d1Sync.ts` (`esPremium` convierte `upsert` en `delete`, y así también purga lo ya indexado); cualquier ruta nueva que sincronice debe pasar `esPremium`. Borrar un artículo también lo retira de D1.
+25. **Checklist antes de exponer `Publicacion` en una ruta pública** (sesión 46): (a) usar `select` con lista blanca, **nunca** `include`/modelo entero (`contenido` y `resumenPublico` solo salen desde `/publicaciones/[slug]`, que valida compra/admin); (b) toda vista que imprima `contenido` (`/pdf`, exportaciones, RSS, JSON-LD) debe aplicar la misma regla `esPremium && !admin && !tieneAccesoComprado`. Se encontraron 3 saltos del muro por incumplir esto.
+26. **`proxy.ts` registra eventos con `registrarEvento()`** + `event.waitUntil`, no con `fetch` a la propia app (una URL relativa en el servidor lanza `ERR_INVALID_URL` y el `.catch` lo ocultaba: durante meses nunca se guardó un SCAN_PATH/BOT/ACCESO_DENEGADO). `registrarEvento` hashea la IP; límite 1/min por (tipo, IP) por instancia. No volver a guardar IPs crudas.
+27. **Validar ids con `/^[a-z0-9-]{1,50}$/i`, no como UUID**: los ids de Prisma son CUID. Ya falló dos veces (`/api/track` sesión 37, `/api/track/pdf` sesión 46) y en ambas la métrica quedó en cero sin ningún error visible.
+28. **`exceljs` está en `serverExternalPackages`** (`next.config.mjs`) y `package.json` fija `overrides.unzipper = 0.12.5` (zip-slip, no alcanzable). Sin la externalización, Turbopack falla al empaquetar el `require('@aws-sdk/client-s3')` opcional de unzipper. Solo lo usa `/api/admin/tableros`. Si un build rompe con "Can't resolve '@aws-sdk/client-s3'", es esto.
+29. **`docs/archivo/` es histórico, no producción** (sesión 46): ahí están los diseños de mayo/junio (multi-worker, árbol "target", guía de deploy, `supabase-setup-…-NO-USAR.sql`). No usarlos como referencia; el `.sql` no activa RLS y le faltan ~20 tablas.
 
 ---
 
@@ -673,6 +684,8 @@ verificar páginas server-side con DB. Verificar con:
 
 ### 📁 Docs de referencia
 
+- `docs/archivo/` — material histórico de diseño (NO describe producción; ver su README).
+
 - `docs/auditoria-seguridad-2026-06-02.md` — auditoría de sesión 18 (histórico).
 - `docs/auditoria-integral-2026-06-06.md` — auditoría 360° de sesión 25.
 - `docs/playbook-actualizacion-dependencias.md` — proceso para revisar PRs de Dependabot.
@@ -702,6 +715,8 @@ Reglas: rama nueva, NO mergear a main sin OK explícito. Actualizar CLAUDE.md al
 ```
 
 ---
+
+*Sesión 46 (2026-12-15) — **Auditoría integral: seguridad, exposición de datos, fantasmas** [rama `claude/intelligent-ride-lcvywk`, mergeada a main con OK explícito del usuario]. **3 saltos del muro de pago** (había 5 artículos premium publicados, verificado en Supabase): (1) `GET /api/publicaciones` público usaba `include` sin `select` → devolvía `contenido` completo; (2) `/publicaciones/[slug]/pdf` imprimía el texto sin comprobar acceso; (3) el sync a D1 indexaba los premium completos (hasta 50 000 car.) y el asistente los citaba gratis. Corregidos en código (lista blanca de campos, control de acceso en `/pdf`, regla `esPremium` en `d1Sync.ts`) y **purgados de D1 en producción** (ids 1749/1755/1757/1761/1772 + `rebuild` del FTS; `publicacion` 44→39, corpus intacto). Los vectores huérfanos en Vectorize son inofensivos (la hidratación lee de D1). **Log de seguridad roto**: `proxy.ts` hacía `fetch` con URL relativa → ningún SCAN_PATH/BOT_DETECTADO/ACCESO_DENEGADO se guardó nunca; ahora `registrarEvento` + `waitUntil` + throttle; se eliminó `/api/seguridad/evento` (guardaba IP cruda). `/api/track/pdf`: mismo bug UUID-vs-CUID que `/api/track` (descargas PDF siempre 0) + sin rate limit. **Dependencias**: CI en rojo por avisos `high` → override `unzipper 0.12.5` + `exceljs` externalizado (el build de Turbopack se rompía con unzipper nuevo; verificado con `next build` + `next start` + cookie firmada) y `npm audit fix` en el worker (ws/miniflare/wrangler 4.173); web y worker = 0 `high`. **Fantasmas**: documentos de diseño de mayo/junio y `supabase-setup.sql` a `docs/archivo/`, scripts a una D1 inexistente (`sociologia-knowledge`) eliminados, README al día. Verificado **sin hallazgos**: 40+ rutas `/api/admin` con guardia + capa criptográfica en proxy; sin secretos en árbol ni en historial de git (patrones de claves/JWT/URI con contraseña); sin redirecciones abiertas; POST públicos con rate limit (salvo el corregido); webhook PayPal con firma; Supabase advisors solo INFO (16 tablas con RLS sin políticas = intencional). **Pendiente de esta sesión**: sistema de series/colecciones editable desde el admin (decisión del usuario: solo Series, con selector en el editor; ver §11 y `lib/series.ts`).*
 
 *Última actualización: **2026-09-26 (sesión 41)** — Seguridad jurídica: hallazgo de que el corpus RAG mezcla 43 artículos propios con 545 textos de terceros (muchos con copyright, algunos de bibliotecas piratas). Asistente restringido por lista blanca (opt-in) a contenido propio + normativa/estadística oficial de El Salvador. Nuevos docs legales (Términos de uso, aviso de IA en Privacidad) y `AGENTS.md` (plan maestro de agentes). **Mergeado a main y desplegado con OK del usuario** (`main` → `eee7cc6`); lista blanca ampliada a ~144 docs (propio + normativa/estadística oficial ES + acceso abierto Dialnet/OJS/revistas + informes de organismos + dominio público).*
 

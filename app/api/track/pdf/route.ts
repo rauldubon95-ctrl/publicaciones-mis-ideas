@@ -1,13 +1,28 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { checkRateLimitDb, getIp } from "@/lib/security";
 
 export const dynamic = "force-dynamic";
 
+// Los ids de Prisma son CUID (p. ej. "cmabc123…"), NO UUID. La validación
+// anterior exigía formato UUID y rechazaba el 100 % de las peticiones, así que
+// las descargas de PDF nunca se registraban (mismo bug que /api/track, sesión 37).
+const ID_RE = /^[a-z0-9-]{1,50}$/i;
+
 export async function POST(req: NextRequest) {
   try {
-    const { publicacionId } = await req.json() as { publicacionId?: string };
-    const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-    if (!publicacionId || typeof publicacionId !== "string" || !UUID_RE.test(publicacionId)) {
+    // Límite de tasa: cada llamada escribe una fila en DescargaPdf.
+    const rate = await checkRateLimitDb(getIp(req), "track-pdf", {
+      maxIntentos: 30,
+      ventanaMs: 15 * 60 * 1000,
+      failBehavior: "open",
+    });
+    if (!rate.permitido) {
+      return NextResponse.json({ ok: false }, { status: 429 });
+    }
+
+    const { publicacionId } = (await req.json()) as { publicacionId?: string };
+    if (!publicacionId || typeof publicacionId !== "string" || !ID_RE.test(publicacionId)) {
       return NextResponse.json({ ok: false }, { status: 400 });
     }
 

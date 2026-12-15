@@ -2,7 +2,9 @@
 
 Plataforma web personal para publicar reflexiones, artículos académicos, recursos educativos y cómics. Incluye un asistente de IA especializado en ciencias sociales, construido sobre infraestructura propia.
 
-**Producción:** [publicaciones-mis-ideas.vercel.app](https://publicaciones-mis-ideas.vercel.app)
+**Producción:** [rauldubon.org](https://rauldubon.org)
+
+> **Estado técnico vigente:** `CLAUDE.md` (fuente de verdad). Este README es una introducción; el material de diseño antiguo está en `docs/archivo/` y **no** describe producción.
 
 ---
 
@@ -10,11 +12,11 @@ Plataforma web personal para publicar reflexiones, artículos académicos, recur
 
 | Capa | Tecnología |
 |---|---|
-| Framework | Next.js 14 (App Router, TypeScript) |
+| Framework | Next.js 16 (App Router, Turbopack, TypeScript) + React 19 |
 | Base de datos | PostgreSQL vía Supabase |
 | ORM | Prisma |
 | Almacenamiento de archivos | Supabase Storage |
-| Estilos | Tailwind CSS |
+| Estilos | Tailwind CSS 4 (tokens en `@theme`, sin `tailwind.config`) |
 | Deploy | Vercel |
 | IA / Edge computing | Cloudflare Workers + Workers AI |
 | Base de datos del Worker | Cloudflare D1 (SQLite) |
@@ -41,7 +43,7 @@ Plataforma web personal para publicar reflexiones, artículos académicos, recur
 - Log de eventos de seguridad
 
 ### Seguridad
-- Middleware Edge Runtime con detección de bots y scanners
+- `proxy.ts` (antes `middleware.ts`) con detección de bots y scanners, CSP con nonce por petición y guardia criptográfica de `/api/admin`
 - Content Security Policy (CSP) estricta
 - Autenticación del panel admin con HMAC-SHA256 (sin dependencias externas de auth)
 - Headers de seguridad: HSTS, X-Frame-Options, X-Content-Type-Options
@@ -114,12 +116,14 @@ El Worker solo acepta requests del dominio de producción y localhost. Cualquier
 |---|---|---|
 | `DATABASE_URL` | Sí | URL de conexión a Supabase (pooler, puerto 6543) |
 | `DIRECT_URL` | Sí | URL directa a Supabase (puerto 5432, para migraciones) |
-| `ADMIN_SECRET` | Sí | Clave para el panel de administración |
+| `ADMIN_PASSWORD` | Sí | Clave que se escribe en `/admin/login` |
+| `SESSION_SIGNING_SECRET` | Sí | Firma la cookie de sesión admin y el token premium del asistente (mismo valor en el Worker) |
+| `D1_SYNC_SECRET` | Sí | Autentica `/sync` y `/telemetria` del Worker (mismo valor en el Worker) |
 | `NEXT_PUBLIC_SUPABASE_URL` | Sí | URL pública del proyecto Supabase |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Sí | Clave anon de Supabase (solo para Storage) |
 | `SUPABASE_SERVICE_ROLE_KEY` | Sí | Clave de servicio (solo en servidor, nunca en frontend) |
 
-> El `ADMIN_SECRET` también se usa para derivar el token premium del asistente de IA. Cambiar este valor requiere actualizar el KV del Worker.
+> `SESSION_SIGNING_SECRET` y `D1_SYNC_SECRET` deben ser idénticos en Vercel y en el Worker (son dos tablas de secretos independientes). La lista completa de variables está en `CLAUDE.md` §3.
 
 ---
 
@@ -135,7 +139,6 @@ app/
 │   ├── publicaciones/   # API pública de publicaciones
 │   ├── reacciones/      # Sistema de reacciones
 │   ├── recursos/        # API de recursos descargables
-│   ├── seguridad/       # Log de eventos de seguridad
 │   └── track/           # Tracking de visitas y descargas
 ├── comics/              # Sección de cómics
 ├── publicaciones/       # Listado y detalle de artículos
@@ -153,7 +156,7 @@ lib/
 ├── security.ts          # Utilidades de seguridad
 └── adminAuth.ts         # Verificación de sesión admin
 
-middleware.ts            # Bot detection, scan path blocking, auth guard
+proxy.ts                 # Bot detection, scan path blocking, CSP con nonce, auth guard /api/admin
 ```
 
 ---

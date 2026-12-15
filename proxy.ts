@@ -1,6 +1,6 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, type NextFetchEvent } from "next/server";
 import { verifySessionToken } from "@/lib/auth";
-import { esBot, esScanPath } from "@/lib/security";
+import { esBot, esScanPath, registrarEvento, type TipoEvento } from "@/lib/security";
 
 function getIp(req: NextRequest): string {
   // En Vercel, x-vercel-forwarded-for no puede ser falsificado por el cliente
@@ -81,26 +81,44 @@ function crearRespuestaConNonce(
   return response;
 }
 
+// Antes de dic-2026 esta función hacía fetch("/api/seguridad/evento") con una
+// URL RELATIVA, que en el servidor lanza ERR_INVALID_URL; el .catch lo ocultaba
+// y los eventos SCAN_PATH / BOT_DETECTADO / ACCESO_DENEGADO nunca se guardaron.
+// Ahora se escribe directo con registrarEvento() (que además hashea la IP) y
+// waitUntil() para que la escritura termine aunque la respuesta ya salió.
+//
+// Límite: un mismo (tipo, IP) se registra como máximo 1 vez por minuto por
+// instancia. Sin esto, un escáner podría provocar una escritura en la base de
+// datos por cada petición (amplificación + tabla que crece sin control).
+const VENTANA_LOG_MS = 60_000;
+const MAX_CLAVES_LOG = 500;
+const ultimoLog = new Map<string, number>();
+
 function logEvento(
-  tipo: string,
+  event: NextFetchEvent,
+  tipo: TipoEvento,
   ip: string,
   ruta: string,
   traceId: string,
   detalles?: Record<string, string>
 ): void {
-  const token = process.env.INTERNAL_EVENT_TOKEN;
-  if (!token) return;
-  fetch("/api/seguridad/evento", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "x-internal-token": token,
-    },
-    body: JSON.stringify({ tipo, ip, ruta, detalles: { ...detalles, traceId } }),
-  }).catch(() => {});
+  const ahora = Date.now();
+  const clave = `${tipo}:${ip}`;
+  const previo = ultimoLog.get(clave);
+  if (previo !== undefined && ahora - previo < VENTANA_LOG_MS) return;
+
+  if (ultimoLog.size >= MAX_CLAVES_LOG) {
+    for (const [k, t] of ultimoLog) {
+      if (ahora - t >= VENTANA_LOG_MS) ultimoLog.delete(k);
+    }
+    if (ultimoLog.size >= MAX_CLAVES_LOG) ultimoLog.clear();
+  }
+  ultimoLog.set(clave, ahora);
+
+  event.waitUntil(registrarEvento(tipo, ip, ruta, { ...detalles, traceId }));
 }
 
-export async function proxy(request: NextRequest) {
+export async function proxy(request: NextRequest, event: NextFetchEvent) {
   const pathname = request.nextUrl.pathname;
   const ip = getIp(request);
   const ua = request.headers.get("user-agent");
@@ -108,12 +126,12 @@ export async function proxy(request: NextRequest) {
   const nonce = generarNonce();
 
   if (esScanPath(pathname)) {
-    logEvento("SCAN_PATH", ip, pathname, traceId, { ua: ua?.slice(0, 120) ?? "n/a" });
+    logEvento(event, "SCAN_PATH", ip, pathname, traceId, { ua: ua?.slice(0, 120) ?? "n/a" });
     return new NextResponse("Not Found", { status: 404 });
   }
 
   if (pathname.startsWith("/api/") && esBot(ua)) {
-    logEvento("BOT_DETECTADO", ip, pathname, traceId, { ua: ua?.slice(0, 120) ?? "n/a" });
+    logEvento(event, "BOT_DETECTADO", ip, pathname, traceId, { ua: ua?.slice(0, 120) ?? "n/a" });
     return new NextResponse("Forbidden", { status: 403 });
   }
 
@@ -129,7 +147,7 @@ export async function proxy(request: NextRequest) {
     const adminCookie = request.cookies.get("admin_auth")?.value;
     const adminSecret = process.env.SESSION_SIGNING_SECRET;
     if (!adminCookie || !adminSecret || !(await verifySessionToken(adminCookie, adminSecret))) {
-      logEvento("ACCESO_DENEGADO", ip, pathname, traceId, { motivo: "cookie-invalida" });
+      logEvento(event, "ACCESO_DENEGADO", ip, pathname, traceId, { motivo: "cookie-invalida" });
       return new NextResponse(
         JSON.stringify({ error: "No autorizado" }),
         { status: 401, headers: { "Content-Type": "application/json" } }
@@ -157,7 +175,7 @@ export async function proxy(request: NextRequest) {
     return crearRespuestaConNonce(request, traceId, nonce);
   }
 
-  logEvento("ACCESO_DENEGADO", ip, pathname, traceId);
+  logEvento(event, "ACCESO_DENEGADO", ip, pathname, traceId);
   return NextResponse.redirect(new URL("/admin/login", request.url));
 }
 

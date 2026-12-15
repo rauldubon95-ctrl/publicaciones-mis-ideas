@@ -14,10 +14,12 @@ export async function POST(_req: NextRequest) {
     },
   });
 
-  const resultados: { slug: string; ok: boolean; error?: string }[] = [];
+  const resultados: { slug: string; ok: boolean; error?: string; retirado?: boolean }[] = [];
 
   for (const pub of publicaciones) {
     try {
+      // Los artículos de pago no se indexan; si estaban, syncPublicacionToD1
+      // los retira de D1 (esta es la forma de purgar lo ya indexado).
       await syncPublicacionToD1(
         {
           slug: pub.slug,
@@ -26,10 +28,11 @@ export async function POST(_req: NextRequest) {
           resumen: pub.resumen ?? undefined,
           etiquetas: pub.etiquetas.map((e) => e.etiqueta.nombre),
           categoria: pub.categoria?.nombre ?? undefined,
+          esPremium: pub.esPremium,
         },
         "upsert"
       );
-      resultados.push({ slug: pub.slug, ok: true });
+      resultados.push({ slug: pub.slug, ok: true, ...(pub.esPremium ? { retirado: true } : {}) });
     } catch (err) {
       resultados.push({ slug: pub.slug, ok: false, error: String(err) });
     }
