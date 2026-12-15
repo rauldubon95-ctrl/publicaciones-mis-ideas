@@ -5,8 +5,16 @@ import { isAdminAuthorized } from "@/lib/adminAuth";
 
 export const dynamic = "force-dynamic";
 
-// Sirve el HTML del recurso con headers de seguridad estrictos.
-// Se muestra en un <iframe sandbox> — los scripts del documento están completamente bloqueados.
+// Sirve el HTML del recurso con aislamiento por cabecera.
+//
+// El contenido es HTML con scripts propios (material interactivo), y se sirve desde
+// el MISMO origen que el sitio. Para que esos scripts no puedan tocar el sitio
+// (cookies, APIs, el documento padre), la respuesta lleva la directiva CSP `sandbox`
+// SIN `allow-same-origin`: el documento recibe un origen opaco. Al ir en la cabecera
+// protege también cuando alguien abre esta URL directamente (fuera del iframe).
+// Se permiten scripts y formularios; no popups, ni descargas, ni navegar la página
+// superior. Efecto conocido: sin origen propio, `localStorage` no está disponible
+// dentro del recurso (los que lo usan lo envuelven en try/catch y siguen funcionando).
 // Si el recurso es premium, solo lo entregamos a admins o a quien tenga la cookie de acceso.
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
@@ -33,8 +41,9 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ slu
     status: 200,
     headers: {
       "Content-Type": "text/html; charset=utf-8",
-      // Bloquea scripts, acceso al DOM padre y cualquier recurso externo no declarado
-      "Content-Security-Policy": "default-src 'self' 'unsafe-inline' 'unsafe-eval' data: blob:; object-src 'none'; base-uri 'none';",
+      // `sandbox` (origen opaco) + solo recursos propios/inline; no se puede incrustar fuera del sitio.
+      "Content-Security-Policy":
+        "sandbox allow-scripts allow-forms; default-src 'self' 'unsafe-inline' 'unsafe-eval' data: blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'self';",
       "X-Frame-Options": "SAMEORIGIN",
       "X-Content-Type-Options": "nosniff",
       "Referrer-Policy": "no-referrer",

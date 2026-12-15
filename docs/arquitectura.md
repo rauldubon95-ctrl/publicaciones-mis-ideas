@@ -73,17 +73,30 @@ nunca asigna nada por su cuenta.
 Un Worker independiente responde preguntas sobre las publicaciones del autor.
 
 ```
-pregunta ─▶ validación y filtro de inyección ─▶ recuperación híbrida ─▶ skill ─▶ respuesta
-                                                 ├─ FTS5 (léxica, D1)
-                                                 ├─ coincidencia por palabras (D1)
-                                                 └─ Vectorize (semántica, bge-m3)
+pregunta ─▶ validación y filtro de inyección ─▶ recuperación de PASAJES ─▶ skill ─▶ respuesta
+                                                 ├─ FTS5 sobre fragmentos (léxica, D1)
+                                                 └─ Vectorize sobre fragmentos (semántica, bge-m3)
+                                                    fusionadas con Reciprocal Rank Fusion
 ```
+
+**Recuperación por pasajes.** Cada texto se corta en fragmentos de ~1 300 caracteres (respetando
+párrafos y oraciones, con un pequeño solape). La búsqueda de texto y la semántica trabajan sobre
+fragmentos y se fusionan; se limita a 2 pasajes por texto (hasta 4 si un texto domina los primeros
+puestos) para dar variedad, y al modelo solo le llegan los ~8 mejores. Antes, el modelo recibía el
+*inicio* de cada texto: de uno de 30 000 caracteres veía los primeros 2 200, no el pasaje que
+respondía. Si algo falla, el método anterior por documento sigue como respaldo.
+
+**Mantenimiento del índice.** Al publicar o editar un artículo, `/sync` guarda el texto completo y
+rehace sus fragmentos solo si el texto cambió. `/embed` es autorreparable y reanudable: fragmenta lo
+que falte y vectoriza lo pendiente, mirando el estado real de la base en cada llamada.
 
 - **Responde solo con lo recuperado.** Si el corpus no trata el tema, contesta que no
   tiene información suficiente en lugar de improvisar.
 - **Corpus acotado por lista blanca**: solo contenido propio o verificado como de uso
   libre. El contenido de pago **nunca** se indexa.
 - **Tres skills** (sociológica, histórica, política) con instrucciones y formato propios.
+- **Se mide antes de cambiar**: hay un banco de preguntas y un método en
+  [`../workers/sociologia/eval/`](../workers/sociologia/eval/README.md).
 - **Contexto por sección del sitio**: el frontend informa en qué parte está el visitante y
   el Worker ajusta el tono dentro de una lista cerrada de valores.
 - **Privacidad**: el texto de las preguntas no se guarda; solo métricas anónimas con
@@ -92,17 +105,24 @@ pregunta ─▶ validación y filtro de inyección ─▶ recuperación híbrida
 Esquema real de la tabla del corpus en D1:
 
 ```sql
-CREATE TABLE documentos (
+CREATE TABLE documentos (            -- el texto completo de cada fuente
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   titulo TEXT NOT NULL,
-  slug TEXT,
+  slug TEXT NOT NULL UNIQUE,
   texto TEXT NOT NULL,
-  tipo TEXT DEFAULT 'articulo',   -- 'publicacion' = artículos del sitio
-  palabras TEXT,
-  fuente TEXT
+  tipo TEXT NOT NULL DEFAULT 'articulo',   -- 'publicacion' = artículos del sitio
+  palabras TEXT NOT NULL DEFAULT '',
+  fuente TEXT NOT NULL DEFAULT ''
 );
-CREATE VIRTUAL TABLE documentos_fts USING fts5(titulo, texto, palabras,
-  content='documentos', content_rowid='id');
+CREATE TABLE fragmentos (            -- los pasajes que se buscan y se entregan al modelo
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  doc_id INTEGER NOT NULL,
+  orden INTEGER NOT NULL,
+  titulo TEXT NOT NULL,
+  texto TEXT NOT NULL,
+  embebido INTEGER NOT NULL DEFAULT 0     -- 1 = ya tiene vector en Vectorize
+);
+-- Ambas tienen su índice FTS5 (tokenize 'unicode61 remove_diacritics 1') mantenido por triggers.
 ```
 
 ## Integración y despliegue

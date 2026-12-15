@@ -104,6 +104,7 @@ security) y `docs/diseno/agente-multi-paso-memoria.md`.
 - Verificar si un modelo es "reasoning" antes de migrar (lección sesión 37/38).
 
 **Checklist de salida:**
+- [ ] ¿Se midió con `workers/sociologia/eval/` antes y después, y el acierto de pasajes no bajó?
 - [ ] ¿El asistente responde "no tengo información" cuando el corpus permitido no cubre el tema (en vez de improvisar)?
 - [ ] ¿No cita documentos fuera de la lista blanca?
 - [ ] Typecheck worker + `wrangler deploy --dry-run` limpios.

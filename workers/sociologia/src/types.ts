@@ -12,7 +12,8 @@ export interface Env {
   ADMIN_SECRET?: string;            // legacy — fallback para todos los usos
   SESSION_SIGNING_SECRET?: string;  // valida token premium vía HMAC (chat IA + embed)
   D1_SYNC_SECRET?: string;          // autentica endpoints /sync y /telemetria
-  VECTORIZE?: VectorizeIndex;       // Phase 3: opcional hasta que exista el index
+  VECTORIZE?: VectorizeIndex;       // índice por documento (método anterior)
+  VECTORIZE_FRAG?: VectorizeIndex;  // índice por FRAGMENTOS (pasajes) — recuperación actual
 }
 
 // ── Request / Response (backward-compatible con v1) ───────────
@@ -53,7 +54,7 @@ export interface DocumentoRecuperado {
   palabras: string;
   fuente: string;
   score: number;
-  via: "fts" | "like" | "vector"; // cómo fue recuperado
+  via: "fts" | "like" | "vector" | "hibrido"; // cómo fue recuperado
 }
 
 // ── Rate limit ────────────────────────────────────────────────

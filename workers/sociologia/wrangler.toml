@@ -34,4 +34,11 @@ id = "2f279c63ddbf45f19aaf55a02d290b47"
 binding = "VECTORIZE"
 index_name = "sociologia-embeddings"
 
+# Vectorize por FRAGMENTOS (pasajes de ~1 300 caracteres): es el índice que usa la
+# recuperación actual. Se llena con /embed (autorreparable y reanudable).
+#   npx wrangler vectorize create sociologia-fragmentos --dimensions=1024 --metric=cosine
+[[vectorize]]
+binding = "VECTORIZE_FRAG"
+index_name = "sociologia-fragmentos"
+
 # deploy trigger: 2026-05-25

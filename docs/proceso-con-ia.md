@@ -68,6 +68,9 @@ construir**, con herramientas distintas a las que lo escribieron:
 - **Auditoría de accesibilidad automática (axe-core)** sobre cada pantalla nueva.
 - **Conectores a las plataformas reales** (base de datos, hosting, Cloudflare) para
   comprobar el estado después de desplegar.
+- **Bancos de evaluación** cuando lo que se mejora es un sistema con IA: un conjunto de preguntas
+  con respuesta verificable y una métrica simple, para comparar «antes» y «después» con el código
+  real (ver `workers/sociologia/eval/`).
 - **Casos de fallo a propósito**: ¿qué pasa si el texto se borra mientras la pantalla está
   abierta? ¿si falla el segundo paso de una operación en dos pasos?
 
@@ -130,6 +133,11 @@ Los fallos reales son la parte más útil del registro:
 - **Un registro de seguridad que nunca registraba.** Una llamada interna con una ruta
   relativa fallaba en el servidor y el error se ocultaba. Lección: probar el camino feliz
   de la observabilidad, no solo el de error.
+- **El asistente veía el inicio de cada texto, no el pasaje.** Por intuición se habría tocado el
+  prompt o el modelo. Medir primero mostró otra cosa: el texto correcto ya se encontraba, pero al
+  modelo solo se le mostraba el principio (≈ 6 % de un artículo). Con pasajes, la frase con la
+  respuesta llegó al modelo en el 93 % de las preguntas de prueba, frente al 11 %. Lección: antes de
+  mejorar un sistema con IA, medir en qué etapa se pierde la información.
 - **El asistente improvisaba.** Ante una pregunta fuera del corpus armaba un panorama
   general con fuentes irrelevantes. Se añadió la regla explícita de responder «no tengo
   información suficiente» y un control posterior a la respuesta.

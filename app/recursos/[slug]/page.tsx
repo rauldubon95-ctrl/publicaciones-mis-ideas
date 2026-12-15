@@ -155,7 +155,9 @@ export default async function RecursoPage({ params, searchParams }: Props) {
           <div className="border border-zinc-200 rounded-xl bg-white overflow-hidden" style={{ height: "calc(100vh - 12rem)" }}>
             <iframe
               src={`/api/recursos/${slug}/html`}
-              sandbox="allow-same-origin allow-scripts allow-forms"
+              // Sin allow-same-origin a propósito: scripts + mismo origen anularían el aislamiento.
+              sandbox="allow-scripts allow-forms"
+              referrerPolicy="no-referrer"
               className="w-full h-full border-0"
               title={recurso.titulo}
             />

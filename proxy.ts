@@ -155,6 +155,15 @@ export async function proxy(request: NextRequest, event: NextFetchEvent) {
     }
   }
 
+  // El HTML de los recursos define su PROPIA política (con `sandbox`, sin origen propio).
+  // La CSP general del sitio no debe pisarla: según la plataforma, la cabecera del
+  // proxy puede ganarle a la de la ruta, y entonces el aislamiento se perdería.
+  if (/^\/api\/recursos\/[^/]+\/html$/.test(pathname)) {
+    const respuesta = NextResponse.next();
+    respuesta.headers.set("x-trace-id", traceId);
+    return respuesta;
+  }
+
   if (!pathname.startsWith("/admin")) {
     return crearRespuestaConNonce(request, traceId, nonce);
   }

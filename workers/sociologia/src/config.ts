@@ -153,6 +153,18 @@ export function extraerRespuestaIA(aiRes: unknown): string {
     typeof (obj.result as Record<string, unknown>).response === "string"
   ) {
     texto = (obj.result as Record<string, string>).response;
+  } else {
+    // Formato compatible con OpenAI (lo devuelven varios modelos nuevos):
+    // { choices: [{ message: { content } }] } o { choices: [{ text }] }.
+    const choices = obj.choices ?? (obj.result as Record<string, unknown> | undefined)?.choices;
+    if (Array.isArray(choices) && choices[0] && typeof choices[0] === "object") {
+      const c = choices[0] as Record<string, unknown>;
+      const msg = c.message as Record<string, unknown> | undefined;
+      if (typeof msg?.content === "string") texto = msg.content;
+      else if (typeof c.text === "string") texto = c.text;
+    } else if (typeof obj.output_text === "string") {
+      texto = obj.output_text;
+    }
   }
 
   // Modelos de razonamiento envuelven el pensamiento en <think>…</think>.
