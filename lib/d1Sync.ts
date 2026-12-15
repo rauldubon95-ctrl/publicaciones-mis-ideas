@@ -30,12 +30,17 @@ export interface SyncPayload {
   esPremium?: boolean;
 }
 
+/**
+ * Devuelve true si el Worker confirmó la operación. Los llamadores que no lo
+ * necesitan pueden ignorar el resultado (el fallo nunca lanza ni bloquea).
+ */
 export async function syncPublicacionToD1(
   payload: SyncPayload,
-  requestedAction: "upsert" | "delete"
-): Promise<void> {
+  requestedAction: "upsert" | "delete",
+  timeoutMs = 8_000
+): Promise<boolean> {
   const secret = d1SyncSecret();
-  if (!secret) return;
+  if (!secret) return false;
 
   // Regla central (auditoría dic-2026): lo premium no se indexa, y si ya
   // estaba indexado se retira. Está aquí y no en cada llamador para que
@@ -57,15 +62,18 @@ export async function syncPublicacionToD1(
   };
 
   try {
-    await fetchConTimeout(`${WORKER_URL}/sync`, {
+    const res = await fetchConTimeout(`${WORKER_URL}/sync`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         "X-Sync-Token": syncToken,
       },
       body: JSON.stringify(body),
-    }, 8_000);
+    }, timeoutMs);
+    if (!res.ok) console.error("[d1sync] El Worker respondió", res.status, "para", payload.slug);
+    return res.ok;
   } catch {
     console.error("[d1sync] No se pudo sincronizar a D1:", payload.slug, action);
+    return false;
   }
 }

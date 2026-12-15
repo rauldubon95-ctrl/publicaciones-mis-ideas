@@ -104,3 +104,25 @@ las más instructivas.
 - **Qué pasó:** dos rutas validaban ids como UUID cuando Prisma genera CUID. Ambas
   rechazaban todo en silencio y las métricas quedaron en cero sin que nada fallara a la vista.
 - **Lección:** validar contra el formato real y no tragarse los errores del registro de métricas.
+
+### 15. El asistente recibe PASAJES, no el inicio de cada texto
+- **Contexto:** los artículos miden ~30 000 caracteres de media y al modelo solo se le daban los
+  primeros 2 200 de cada uno. Si la pregunta trataba del capítulo 8, veía la introducción.
+- **Medición:** con 28 preguntas sobre pasajes profundos, la frase con la respuesta llegaba al
+  modelo en 3 casos (11 %); con pasajes, en 26 (93 %). El texto correcto ya aparecía antes: lo que
+  fallaba era *qué parte* se mostraba.
+- **Decisión:** fragmentar cada texto (~1 300 caracteres, respetando párrafos), buscar por texto y
+  por vectores sobre los fragmentos, fusionar con Reciprocal Rank Fusion y dar variedad (máx. 2
+  pasajes por texto, más si un texto domina). El método por documento queda como respaldo.
+- **Consecuencia:** más trabajo al publicar (fragmentar) y un índice vectorial nuevo; el contexto que
+  se paga por consulta no sube. Dos preguntas siguen fallando (un texto con ~40 pasajes casi iguales).
+
+### 16. No se cambia de modelo sin evidencia (y el parseo no depende de un formato)
+- **Contexto:** hay modelos más grandes disponibles, pero ya hubo un cambio de modelo que rompió el
+  chat (ver decisión 2).
+- **Medición:** con el pasaje correcto, el modelo actual responde con fidelidad y admite que no sabe
+  fuera del corpus; los grandes dan matices algo más ricos, no una mejora decisiva, a cambio de
+  costo y latencia.
+- **Decisión:** mantener el modelo actual; revisar cuando haya más preguntas y retroalimentación real.
+  Además, el extractor de respuestas acepta ahora el formato OpenAI (`choices[0].message.content`) y
+  descarta el razonamiento, para que un cambio futuro no deje el chat en blanco.

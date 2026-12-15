@@ -1,0 +1,269 @@
+{
+  "descripcion": "Banco de preguntas para medir la recuperación del asistente. 'fraseTestigo' (sin tildes, en minúsculas) debe aparecer en el contexto que recibe el modelo, procedente de uno de los 'textos' esperados. Las preguntas generales solo verifican que el texto correcto aparezca entre las fuentes.",
+  "alcance": "Solo publicaciones que estaban indexadas cuando se creó (39). Los textos publicados que aún no estaban en el índice no se pueden medir.",
+  "especificas": [
+    {
+      "id": "E01",
+      "pregunta": "¿Qué es la misión integral y quiénes la desarrollaron?",
+      "fraseTestigo": "tercer camino teologico",
+      "textos": [
+        "entre-la-gracia-y-la-estructura"
+      ]
+    },
+    {
+      "id": "E02",
+      "pregunta": "¿Cómo entiende Bachelard la vigilancia epistemológica y la relación entre conocimiento científico y experiencia inmediata?",
+      "fraseTestigo": "no se construye sobre la experiencia inmediata",
+      "textos": [
+        "vigilancia-epistemologica-segundo-orden-dubon"
+      ]
+    },
+    {
+      "id": "E03",
+      "pregunta": "¿Por qué dice Hinkelammert que los actores del terrorismo de Estado experimentan la violación de derechos como afirmación de derechos?",
+      "fraseTestigo": "experimentan la violacion de derechos como afirmacion de derechos",
+      "textos": [
+        "hinkelammert-democracia-y-totalitarismo"
+      ]
+    },
+    {
+      "id": "E04",
+      "pregunta": "¿Por qué se responsabiliza al pequeño agricultor de los problemas ambientales en El Salvador?",
+      "fraseTestigo": "mecanismo de desplazamiento que concentra la visibilidad",
+      "textos": [
+        "agricultura-subsistencia-responsabilidad-ambiental-elsalvador"
+      ]
+    },
+    {
+      "id": "E05",
+      "pregunta": "¿Qué porcentaje de salvadoreños son evangélicos y qué dice el pastor Mario Vega?",
+      "fraseTestigo": "mario vega",
+      "textos": [
+        "entre-la-gracia-y-la-estructura"
+      ]
+    },
+    {
+      "id": "E06",
+      "pregunta": "¿Qué soluciones basadas en crédito y ahorro se proponen para la vivienda de las familias?",
+      "fraseTestigo": "las familias accedan al sistema financiero",
+      "textos": [
+        "derecho-a-la-vivienda-en-el-salvador"
+      ]
+    },
+    {
+      "id": "E07",
+      "pregunta": "¿Cuál es la tesis sobre la automatización de la producción simbólica y las ciencias sociales?",
+      "fraseTestigo": "automatizacion de la produccion simbolica",
+      "textos": [
+        "vigilancia-epistemologica-segundo-orden-dubon"
+      ]
+    },
+    {
+      "id": "E08",
+      "pregunta": "¿Por qué el gobierno de Reagan consideró la teología de la liberación un problema de seguridad nacional?",
+      "fraseTestigo": "seguridad nacional",
+      "textos": [
+        "hinkelammert-democracia-y-totalitarismo"
+      ]
+    },
+    {
+      "id": "E09",
+      "pregunta": "¿Cómo influyen las plataformas digitales y los algoritmos en los mensajes sobre agricultura y ambiente?",
+      "fraseTestigo": "limites de caracteres, competencia por la atencion",
+      "textos": [
+        "agricultura-subsistencia-responsabilidad-ambiental-elsalvador"
+      ]
+    },
+    {
+      "id": "E10",
+      "pregunta": "¿Cómo usa el autor el concepto de sentido común de Gramsci para analizar la teología?",
+      "fraseTestigo": "concepcion del mundo acritica, fragmentaria y heredada",
+      "textos": [
+        "entre-la-gracia-y-la-estructura"
+      ]
+    },
+    {
+      "id": "E11",
+      "pregunta": "¿Qué ocurrió con las familias desplazadas del campo hacia San Salvador durante el conflicto?",
+      "fraseTestigo": "flujo migratorio de emergencia",
+      "textos": [
+        "derecho-a-la-vivienda-en-el-salvador"
+      ]
+    },
+    {
+      "id": "E12",
+      "pregunta": "¿Qué pregunta crítica plantea el libro sobre el lenguaje del mérito y la asignación de recursos?",
+      "fraseTestigo": "lenguaje del merito",
+      "textos": [
+        "genealogia-de-un-concepto-en-disputa-capitulo-1"
+      ]
+    },
+    {
+      "id": "E13",
+      "pregunta": "¿Qué es la inversión ideológica de los derechos humanos?",
+      "fraseTestigo": "inversion ideologica de los derechos humanos",
+      "textos": [
+        "hinkelammert-democracia-y-totalitarismo"
+      ]
+    },
+    {
+      "id": "E14",
+      "pregunta": "¿Qué dice la CEPAL sobre la desigualdad en la distribución de la tierra en El Salvador?",
+      "fraseTestigo": "una fuerte desigualdad en la distri",
+      "textos": [
+        "agricultura-subsistencia-responsabilidad-ambiental-elsalvador"
+      ]
+    },
+    {
+      "id": "E15",
+      "pregunta": "¿Qué distinción en tres planos propone el autor para discernir lo que corresponde a la oración?",
+      "fraseTestigo": "criterio de discernimiento",
+      "textos": [
+        "entre-la-gracia-y-la-estructura"
+      ]
+    },
+    {
+      "id": "E16",
+      "pregunta": "¿Qué diferencia hay entre el linaje genético y el funcional al analizar una creencia?",
+      "fraseTestigo": "linaje funcional",
+      "textos": [
+        "genealogia-de-un-concepto-en-disputa-capitulo-1"
+      ]
+    },
+    {
+      "id": "E17",
+      "pregunta": "¿En qué se diferencia la economía política de la economía neoclásica según Hinkelammert, en su punto de partida?",
+      "fraseTestigo": "reproduccion de los factores de pr",
+      "textos": [
+        "hinkelammert-democracia-y-totalitarismo"
+      ]
+    },
+    {
+      "id": "E18",
+      "pregunta": "¿Cómo se relaciona la concentración de la tierra con la degradación ambiental en El Salvador?",
+      "fraseTestigo": "efecto de la concentracion de la tierra",
+      "textos": [
+        "agricultura-subsistencia-responsabilidad-ambiental-elsalvador"
+      ]
+    },
+    {
+      "id": "E19",
+      "pregunta": "¿Cuándo empezó la adopción masiva del protestantismo en América Latina y qué porcentaje era católico en 1910?",
+      "fraseTestigo": "94% de los latinoamericanos eran catolicos",
+      "textos": [
+        "entre-la-gracia-y-la-estructura"
+      ]
+    },
+    {
+      "id": "E20",
+      "pregunta": "¿Qué mecanismos de la gentrificación afectan a los sectores populares del Centro Histórico?",
+      "fraseTestigo": "mercantilizacion de espacios de uso colectivo",
+      "textos": [
+        "reorganizacion-espacial-de-la-desigualdad-gentrificacion-acumulacion-por-desposesion-y-periferizacion-urbana-en-el-area-metropolitana-de-san-salvador"
+      ]
+    },
+    {
+      "id": "E21",
+      "pregunta": "¿Qué pregunta deja abierta Marx sobre las ideas del propio crítico?",
+      "fraseTestigo": "que salva a las del critico",
+      "textos": [
+        "genealogia-de-un-concepto-en-disputa-capitulo-1"
+      ]
+    },
+    {
+      "id": "E22",
+      "pregunta": "¿Cómo afecta el costo del transporte a los trabajadores del nuevo centro histórico?",
+      "fraseTestigo": "costos de transporte que erosionan",
+      "textos": [
+        "reorganizacion-espacial-de-la-desigualdad-gentrificacion-acumulacion-por-desposesion-y-periferizacion-urbana-en-el-area-metropolitana-de-san-salvador"
+      ]
+    },
+    {
+      "id": "E23",
+      "pregunta": "¿Contra quiénes escribieron Marx y Engels La ideología alemana?",
+      "fraseTestigo": "jovenes hegelianos",
+      "textos": [
+        "genealogia-de-un-concepto-en-disputa-capitulo-1"
+      ]
+    },
+    {
+      "id": "E24",
+      "pregunta": "¿Cuáles son las conclusiones del artículo sobre la teología evangelista abstracta en América Latina?",
+      "fraseTestigo": "deformacion historica del nucleo profetico-politico",
+      "textos": [
+        "el-dios-sustantivo"
+      ]
+    },
+    {
+      "id": "E25",
+      "pregunta": "¿Cómo cambia la inteligencia artificial la demanda de trabajo interpretativo en las ciencias sociales?",
+      "fraseTestigo": "aumenta la demanda de un trabajo interpretativo",
+      "textos": [
+        "el-papel-de-las-ciencias-sociales-en-la-era-de-la-inteligencia-artificial-generativa-vigilancia-epistemologica-opacidad-institucional-y-resiliencia-en-tension"
+      ]
+    },
+    {
+      "id": "E26",
+      "pregunta": "¿Cuántas mujeres fueron esterilizadas sin consentimiento según las estimaciones?",
+      "fraseTestigo": "300,000",
+      "textos": [
+        "no-eres-pobre-por-falta-de-esfuerzo"
+      ]
+    },
+    {
+      "id": "E27",
+      "pregunta": "¿Qué dice el autor sobre Harvey y el capital fijo circulando hacia nuevos territorios?",
+      "fraseTestigo": "capital fijo circulando hacia nuevos territorios",
+      "textos": [
+        "reorganizacion-espacial-de-la-desigualdad-gentrificacion-acumulacion-por-desposesion-y-periferizacion-urbana-en-el-area-metropolitana-de-san-salvador"
+      ]
+    },
+    {
+      "id": "E28",
+      "pregunta": "¿Cómo se relaciona el neopentecostalismo con la producción de subjetividad neoliberal?",
+      "fraseTestigo": "teologia de la prosperidad",
+      "textos": [
+        "el-dios-sustantivo"
+      ]
+    }
+  ],
+  "generales": [
+    {
+      "id": "G01",
+      "pregunta": "¿Qué plantea el autor sobre la gentrificación en el Centro Histórico de San Salvador?",
+      "textos": [
+        "reorganizacion-espacial-de-la-desigualdad-gentrificacion-acumulacion-por-desposesion-y-periferizacion-urbana-en-el-area-metropolitana-de-san-salvador"
+      ]
+    },
+    {
+      "id": "G02",
+      "pregunta": "¿Qué analiza el autor sobre la ideología en Marx y Engels?",
+      "textos": [
+        "genealogia-de-un-concepto-en-disputa-capitulo-1"
+      ]
+    },
+    {
+      "id": "G03",
+      "pregunta": "¿Qué dice el autor sobre el papel del evangelismo y las iglesias en la política salvadoreña?",
+      "textos": [
+        "entre-la-gracia-y-la-estructura",
+        "el-dios-sustantivo"
+      ]
+    },
+    {
+      "id": "G04",
+      "pregunta": "¿Qué dice el autor sobre Hinkelammert y la democracia?",
+      "textos": [
+        "hinkelammert-democracia-y-totalitarismo",
+        "hinkelammert-utopraxislat-v1"
+      ]
+    }
+  ],
+  "fueraDelCorpus": [
+    {
+      "id": "F01",
+      "pregunta": "¿Qué dice el autor sobre la teoría de cuerdas en la física?",
+      "esperado": "admitir que no hay información suficiente"
+    }
+  ]
+}

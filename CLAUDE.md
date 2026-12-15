@@ -148,6 +148,18 @@ fallo del código.
     `@source not`.
 26. El Worker se valida con `cd workers/sociologia && npx tsc --noEmit` y, si se tocó,
     `npx wrangler deploy --dry-run`.
+27. **El asistente recupera PASAJES.** `workers/sociologia/src/fragmentos.ts` corta cada texto
+    (~1 300 caracteres) y `retrieval.ts` busca por texto (FTS5) y por vectores sobre la tabla
+    `fragmentos`, fusionando con RRF. Las skills cortan cada fuente a 1 800 caracteres: ningún
+    fragmento puede pasar de eso. `recuperarDocumentos` conserva su firma y cae al método por
+    documento si algo falla. **Antes de tocar la recuperación o el modelo, mide** con
+    `workers/sociologia/eval/` y no aceptes un cambio que baje el acierto de pasajes.
+28. **Flujo de sincronización del asistente:** publicar/editar → `/sync` guarda el texto completo y
+    rehace los fragmentos solo si el texto cambió (los gigantes, >150 fragmentos, los difiere);
+    después `/admin/embed-backfill` llama a `/embed` en bucle (fragmenta lo que falte y vectoriza lo
+    pendiente) hasta «completo». El índice vectorial nuevo es `VECTORIZE_FRAG`.
+29. `extraerRespuestaIA` acepta `{response}` y el formato OpenAI (`choices[0].message.content`) y
+    descarta `<think>`. Al cambiar de modelo, pruébalo antes con el banco de evaluación.
 
 ## 6. Comandos
 

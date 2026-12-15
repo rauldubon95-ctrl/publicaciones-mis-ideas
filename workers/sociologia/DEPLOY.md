@@ -37,11 +37,16 @@ Se crean una vez en tu cuenta de Cloudflare y sus identificadores se anotan en
 | Workers AI | `AI` | Chat y embeddings |
 | D1 | `DB` | Corpus del asistente (FTS5) |
 | KV | `RATE_LIMIT` | Límites de uso y telemetría |
-| Vectorize | `VECTORIZE` | Recuperación semántica (1024 dimensiones, métrica coseno) |
+| Vectorize (por fragmentos) | `VECTORIZE_FRAG` | Recuperación semántica de pasajes (1024 dimensiones, métrica coseno) |
+| Vectorize (por documento) | `VECTORIZE` | Respaldo del método anterior |
 
 ```bash
 npx wrangler vectorize create <nombre-del-indice> --dimensions=1024 --metric=cosine
 ```
+
+Además, en D1 deben existir las tablas `fragmentos` y `fragmentos_fts` con sus *triggers* (ver el
+esquema en [`../../docs/arquitectura.md`](../../docs/arquitectura.md)). Se crean **antes** de
+desplegar el código que las usa.
 
 ## Secretos
 
@@ -58,9 +63,10 @@ otro.
 
 ## Poblar el índice semántico
 
-Tras crear el índice, o al cambiar el modelo de embeddings o el corpus, hay que
-**re-vectorizar**. Se hace desde el panel de administración del sitio
-(`/admin/embed-backfill`), con la sesión del administrador. Es reanudable.
+Tras publicar o editar artículos, o al cambiar el modelo de embeddings o el corpus, hay que
+**fragmentar y vectorizar**. Se hace desde el panel de administración del sitio
+(`/admin/embed-backfill`), con la sesión del administrador: llama a `/embed` en bucle hasta
+«completo». Es reanudable y autorreparable (mira el estado real de la base en cada llamada).
 
 ## Verificar
 

@@ -6,7 +6,15 @@ import type { DocumentoRecuperado, Env } from "./types";
 import { EMBEDDING_MODEL, clausulaCorpusPermitido } from "./config";
 
 const MAX_DOCS = 6;
-const MAX_TEXTO = 2200; // chars por documento al LLM (~550 tokens)
+const MAX_TEXTO = 2200; // chars por documento al LLM (~550 tokens) — método anterior
+
+// Recuperación por PASAJES (fragmentos de ~1 300 caracteres).
+const MAX_PASAJES = 8;      // pasajes que llegan al modelo
+const MAX_POR_DOC = 2;      // variedad: normalmente a lo sumo 2 pasajes del mismo texto
+const MAX_POR_DOC_DOMINANTE = 4; // …salvo que ese texto domine los primeros puestos (ver limitePorDoc)
+const CANDIDATOS = 30;      // candidatos por vía antes de fusionar
+const RRF_K = 60;           // constante de Reciprocal Rank Fusion
+const BONUS_PUBLICACION = 1.25; // las publicaciones propias pesan algo más que los PDFs sueltos
 
 // Stop words para construir query FTS sin ruido
 const STOP_WORDS = new Set([
@@ -14,15 +22,161 @@ const STOP_WORDS = new Set([
   "este","esta","esto","esos","esas","ellos","ellas","pero","para",
   "como","cuando","donde","quien","cuyo","cual","porque","aunque",
   "sino","desde","hasta","sobre","entre","contra","tambien","solo",
-  "bien","todo","todos","cada","otro","otra","otros","algún","alguna",
-  "mucho","poco","algo","nada","nunca","siempre","veces","según",
+  "bien","todo","todos","cada","otro","otra","otros","algun","alguna",
+  "mucho","poco","algo","nada","nunca","siempre","veces","segun",
   "que","con","del","una","uno","sus","son","hay","fue","ser","han",
+  // Palabras funcionales y «de pregunta» que no ayudan a encontrar un pasaje
+  "por","los","las","les","unos","unas","mas","muy","sin","ante","bajo","tras",
+  "cuales","cuanto","cuantos","cuanta","cuantas","quienes","dice","dicen","autor",
+  "autora","plantea","explica","menciona","habla","trata","puede","pueden","tiene",
   "the","and","for","with","from","this","that","are","has","not",
 ]);
 
 // ── Punto de entrada principal ────────────────────────────────
 
+// Punto de entrada. Recupera PASAJES; si no hay fragmentos indexados (o la tabla
+// no existe aún) o salen pocos, completa/cae al método anterior por documento.
 export async function recuperarDocumentos(
+  query: string,
+  env: Env
+): Promise<DocumentoRecuperado[]> {
+  let pasajes: DocumentoRecuperado[] = [];
+  try {
+    pasajes = await recuperarPasajes(query, env);
+  } catch {
+    pasajes = [];
+  }
+  if (pasajes.length >= 4) return pasajes;
+
+  // Pocos pasajes (o ninguno): complementar con el método anterior, sin repetir textos.
+  const legado = await recuperarDocumentosLegado(query, env);
+  const yaEstan = new Set(pasajes.map((p) => p.slug));
+  const extra = legado.filter((d) => !yaEstan.has(d.slug));
+  return [...pasajes, ...extra].slice(0, MAX_DOCS + 1);
+}
+
+// ── Recuperación por pasajes: FTS5 + vectores, fusionados con RRF ──
+
+interface Pasaje {
+  id: number; doc_id: number; orden: number; texto: string;
+  titulo: string; slug: string; tipo: string; fuente: string;
+}
+
+async function recuperarPasajes(query: string, env: Env): Promise<DocumentoRecuperado[]> {
+  const t = construirTerminosFTS(query);
+  const [lexicos, semanticos] = await Promise.all([
+    t ? pasajesPorFTS(t, env) : Promise.resolve([] as Pasaje[]),
+    env.VECTORIZE_FRAG ? pasajesPorVector(query, env).catch(() => [] as Pasaje[]) : Promise.resolve([] as Pasaje[]),
+  ]);
+  if (!lexicos.length && !semanticos.length) return [];
+
+  // Reciprocal Rank Fusion: cada vía aporta 1/(k+posición). Lo que aparece en ambas sube.
+  const acum = new Map<number, { p: Pasaje; puntos: number; lex: boolean; sem: boolean }>();
+  const sumar = (lista: Pasaje[], via: "lex" | "sem") => {
+    lista.forEach((p, i) => {
+      const e = acum.get(p.id) ?? { p, puntos: 0, lex: false, sem: false };
+      e.puntos += 1 / (RRF_K + i + 1);
+      e[via] = true;
+      acum.set(p.id, e);
+    });
+  };
+  sumar(lexicos, "lex");
+  sumar(semanticos, "sem");
+
+  const ordenados = [...acum.values()]
+    .map((e) => ({ ...e, puntos: e.puntos * (e.p.tipo === "publicacion" ? BONUS_PUBLICACION : 1) }))
+    .sort((a, b) => b.puntos - a.puntos);
+
+  // Variedad adaptativa: normalmente a lo sumo MAX_POR_DOC pasajes por texto, pero si
+  // un mismo texto ocupa casi todos los primeros puestos (pregunta muy específica de
+  // un texto con muchos pasajes parecidos) se le deja más espacio.
+  const primeros = new Map<number, number>();
+  for (const e of ordenados.slice(0, 6)) primeros.set(e.p.doc_id, (primeros.get(e.p.doc_id) ?? 0) + 1);
+  const limitePorDoc = (docId: number) => {
+    const n = primeros.get(docId) ?? 0;
+    return n >= 4 ? MAX_POR_DOC_DOMINANTE : n >= 3 ? 3 : MAX_POR_DOC;
+  };
+  const porDoc = new Map<number, number>();
+  const elegidos: typeof ordenados = [];
+  for (const e of ordenados) {
+    const n = porDoc.get(e.p.doc_id) ?? 0;
+    if (n >= limitePorDoc(e.p.doc_id)) continue;
+    porDoc.set(e.p.doc_id, n + 1);
+    elegidos.push(e);
+    if (elegidos.length >= MAX_PASAJES) break;
+  }
+
+  return elegidos.map((e) => ({
+    id: e.p.doc_id,
+    titulo: e.p.titulo,
+    slug: e.p.slug,
+    texto: e.p.texto,
+    tipo: e.p.tipo,
+    palabras: "",
+    fuente: e.p.fuente,
+    score: e.puntos,
+    via: e.lex && e.sem ? ("hibrido" as const) : e.sem ? ("vector" as const) : ("fts" as const),
+  }));
+}
+
+const SQL_PASAJE = `f.id, f.doc_id, f.orden, f.texto, d.titulo, d.slug, d.tipo, d.fuente`;
+
+async function pasajesPorFTS(t: { and: string; or: string }, env: Env): Promise<Pasaje[]> {
+  // AND-primero (precisión); si trae poco, se completa con OR (recall).
+  const consulta = async (match: string): Promise<Pasaje[]> => {
+    if (!match) return [];
+    const res = await env.DB.prepare(`
+      SELECT ${SQL_PASAJE}
+      FROM fragmentos_fts
+      JOIN fragmentos f ON f.id = fragmentos_fts.rowid
+      JOIN documentos d ON d.id = f.doc_id
+      WHERE fragmentos_fts MATCH ?
+        AND ${clausulaCorpusPermitido("d")}
+      ORDER BY bm25(fragmentos_fts, 0.5, 1.0)
+      LIMIT ?
+    `).bind(match, CANDIDATOS).all<Pasaje>();
+    return res.results ?? [];
+  };
+  let lista = await consulta(t.and);
+  if (lista.length < 8) {
+    const orLista = await consulta(t.or);
+    const ids = new Set(lista.map((p) => p.id));
+    lista = [...lista, ...orLista.filter((p) => !ids.has(p.id))];
+  }
+  return lista.slice(0, CANDIDATOS);
+}
+
+async function pasajesPorVector(query: string, env: Env): Promise<Pasaje[]> {
+  if (!env.VECTORIZE_FRAG) return [];
+  const emb = await env.AI.run(
+    EMBEDDING_MODEL,
+    { text: [query] } as Parameters<typeof env.AI.run>[1]
+  ) as { data: number[][] };
+  const vector = emb.data[0];
+  if (!vector) return [];
+
+  const m = await env.VECTORIZE_FRAG.query(vector, { topK: CANDIDATOS, returnMetadata: "none" });
+  const ids = (m.matches ?? [])
+    .map((x) => x.id)
+    .filter((id) => /^f\d+$/.test(id))
+    .map((id) => Number(id.slice(1)));
+  if (!ids.length) return [];
+
+  const res = await env.DB.prepare(`
+    SELECT ${SQL_PASAJE}
+    FROM fragmentos f
+    JOIN documentos d ON d.id = f.doc_id
+    WHERE f.id IN (${ids.join(",")})
+      AND ${clausulaCorpusPermitido("d")}
+  `).all<Pasaje>();
+  // Conservar el orden de similitud de Vectorize.
+  const porId = new Map((res.results ?? []).map((p) => [p.id, p]));
+  return ids.map((id) => porId.get(id)).filter((p): p is Pasaje => !!p);
+}
+
+// ── Método anterior (por documento; texto = INICIO del documento) ──
+
+export async function recuperarDocumentosLegado(
   query: string,
   env: Env
 ): Promise<DocumentoRecuperado[]> {
