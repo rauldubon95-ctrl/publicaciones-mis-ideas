@@ -14,9 +14,9 @@ const TEXTOS: Record<FinalidadRecoleccion, string> = {
     "Tu nombre y tu comentario se publican en esta página; no pido tu correo. No escribas datos personales que no quieras hacer públicos.",
   cotizacion: "Usaré estos datos solo para responder tu solicitud.",
   compra:
-    "Usaré tu correo para entregarte tu compra. PayPal procesa el pago: yo no veo los datos de tu tarjeta.",
+    "Usaré tu correo para entregarte tu compra. El pago lo procesa PayPal: su pantalla te pedirá los datos de tu tarjeta y de facturación (y puede ofrecerte abrir una cuenta). Esos datos los recoge PayPal; este sitio no los ve ni los guarda.",
   donacion:
-    "Usaré tu nombre y correo (si los dejas) solo para agradecerte y registrar tu donación. PayPal procesa el pago.",
+    "Usaré tu nombre y correo (si los dejas) solo para agradecerte y registrar tu donación. El pago lo procesa PayPal: su pantalla te pedirá los datos de tu tarjeta y de facturación (y puede ofrecerte abrir una cuenta). Esos datos los recoge PayPal; este sitio no los ve ni los guarda.",
 };
 
 export default function AvisoRecoleccion({
