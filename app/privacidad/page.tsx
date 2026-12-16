@@ -9,7 +9,7 @@ const CONTACTO = process.env.ADMIN_EMAIL ?? "raul.dubon95@gmail.com";
 // (PRIVACIDAD_DOMICILIO / PRIVACIDAD_TELEFONO); si no están, simplemente no se muestran.
 const DOMICILIO = process.env.PRIVACIDAD_DOMICILIO?.trim() || null;
 const TELEFONO = process.env.PRIVACIDAD_TELEFONO?.trim() || null;
-const ACTUALIZADO = "15 de diciembre de 2026";
+const ACTUALIZADO = "16 de diciembre de 2026";
 
 export const metadata: Metadata = {
   title: "Aviso de privacidad",
@@ -155,7 +155,12 @@ export default function PrivacidadPage() {
           No vendo ni cedo tus datos. Me apoyo en proveedores que los tratan por mi cuenta, solo para que el sitio funcione:
         </p>
         <ul>
-          <li><strong>PayPal</strong> — procesa pagos y donaciones. Yo no veo los datos de tu tarjeta.</li>
+          <li>
+            <strong>PayPal</strong> — procesa pagos y donaciones. Su pantalla de pago te pide los datos de tu tarjeta y de
+            facturación (correo, teléfono, nombre y dirección) y puede incluir abrir una cuenta de PayPal (contraseña, fecha de
+            nacimiento y número de identificación). Esos datos los recoge y trata PayPal bajo su propio aviso de privacidad;
+            yo no los veo ni los guardo.
+          </li>
           <li><strong>Resend</strong> — envía los correos (accesos, confirmaciones, boletín).</li>
           <li><strong>Supabase</strong> — aloja la base de datos y los archivos. Sus servidores están en el este de EE. UU.</li>
           <li><strong>Vercel</strong> — aloja el sitio. Sus funciones corren en el este de EE. UU.</li>
