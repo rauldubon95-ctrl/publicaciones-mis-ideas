@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isAdminAuthorized, unauthorizedResponse } from "@/lib/adminAuth";
 import { prisma } from "@/lib/prisma";
+import { TOPE_DIARIO_RESEND } from "@/lib/notificaciones";
 
 export async function GET(_req: NextRequest) {
   if (!(await isAdminAuthorized())) return unauthorizedResponse();
 
-  const [total, activos, pendientes, cancelados, recientes, crecimiento] = await Promise.all([
+  const [total, activos, pendientes, cancelados, recientes, crecimiento, envios] = await Promise.all([
     prisma.subscription.count(),
     prisma.subscription.count({ where: { status: "ACTIVE" } }),
     prisma.subscription.count({ where: { status: "PENDING" } }),
@@ -33,11 +34,26 @@ export async function GET(_req: NextRequest) {
       GROUP BY mes
       ORDER BY mes ASC
     `,
+    // Historial de avisos enviados (no guarda a quién, solo cuántos).
+    prisma.emailEnvio.findMany({
+      orderBy: { creadoAt: "desc" },
+      take: 15,
+      select: {
+        id: true,
+        asunto: true,
+        creadoAt: true,
+        totalEnviados: true,
+        totalFallidos: true,
+        origen: true,
+      },
+    }),
   ]);
 
   return NextResponse.json({
     stats: { total, activos, pendientes, cancelados },
     suscriptores: recientes,
     crecimiento: crecimiento.map((r) => ({ mes: r.mes, total: Number(r.total) })),
+    envios,
+    topeDiario: TOPE_DIARIO_RESEND,
   });
 }

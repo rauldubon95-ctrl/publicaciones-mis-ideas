@@ -29,12 +29,21 @@ interface Props {
     serieId?: string | null;
     serieEtiqueta?: string | null;
     serieSeccion?: string | null;
+    /** Si alguna vez se publicó. El aviso automático solo aplica a la PRIMERA publicación. */
+    publicadoAt?: Date | string | null;
   };
+  /** Último aviso enviado a suscriptores sobre este texto (para mostrarlo en el editor). */
+  ultimoAviso?: {
+    creadoAt: Date | string;
+    totalEnviados: number;
+    totalFallidos: number;
+    origen: string;
+  } | null;
   /** Series existentes, para el selector. Vacío = el selector solo ofrece crear una. */
   series?: SerieOpcion[];
 }
 
-export default function PublicacionForm({ categorias, publicacion, series = [] }: Props) {
+export default function PublicacionForm({ categorias, publicacion, series = [], ultimoAviso = null }: Props) {
   const router = useRouter();
   const esEdicion = !!publicacion;
 
@@ -74,6 +83,10 @@ export default function PublicacionForm({ categorias, publicacion, series = [] }
   const [serieTocada, setSerieTocada] = useState(false);
   const [estado, setEstado] = useState<"idle" | "guardando" | "error">("idle");
   const [errorMsg, setErrorMsg] = useState("");
+  // Aviso automático a suscriptores: marcado por defecto. Solo se ofrece cuando este
+  // guardado va a publicar el texto POR PRIMERA VEZ; el servidor lo vuelve a comprobar.
+  const [avisar, setAvisar] = useState(true);
+  const primeraPublicacion = !publicacion?.publicadoAt;
   const [notificando, setNotificando] = useState(false);
   const [resultadoNotif, setResultadoNotif] = useState<string | null>(null);
   const [subiendoWord, setSubiendoWord] = useState(false);
@@ -159,6 +172,7 @@ export default function PublicacionForm({ categorias, publicacion, series = [] }
           resumenPublico: esPremium ? resumenPublico.trim() || null : null,
           // undefined desaparece del JSON → el servidor no toca la serie.
           serie: serieTocada ? construirAsignacion(serieValor) : undefined,
+          notificar: avisar,
         }),
       });
 
@@ -177,7 +191,11 @@ export default function PublicacionForm({ categorias, publicacion, series = [] }
 
   async function handleNotificar() {
     if (!publicacion) return;
-    if (!confirm("¿Enviar esta publicación a todos los suscriptores activos?")) return;
+    if (!confirm(
+      ultimoAviso
+        ? "Ya se avisó a los suscriptores de este texto. ¿Enviarlo OTRA VEZ a todos los suscriptores activos?"
+        : "¿Enviar esta publicación a todos los suscriptores activos?"
+    )) return;
     setNotificando(true);
     setResultadoNotif(null);
     try {
@@ -347,6 +365,24 @@ export default function PublicacionForm({ categorias, publicacion, series = [] }
             </span>
           </label>
         </div>
+
+        {publicado && primeraPublicacion && (
+          <label className="sm:col-span-2 flex items-start gap-3 rounded-lg border border-brand-100 bg-brand-50 px-4 py-3 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={avisar}
+              onChange={(e) => setAvisar(e.target.checked)}
+              className="mt-0.5 h-4 w-4 accent-brand-700"
+            />
+            <span className="text-sm text-zinc-700">
+              <span className="font-medium">Avisar a los suscriptores por correo al publicar</span>
+              <span className="block text-xs text-zinc-500 mt-0.5">
+                Se envía una sola vez, solo a quienes confirmaron su correo, y se manda cuando guardes.
+                Desmárcala si prefieres publicar sin avisar.
+              </span>
+            </span>
+          </label>
+        )}
       </div>
 
       {/* ─── Serie: el autor decide si este texto es independiente o parte de una ─── */}
@@ -435,6 +471,11 @@ export default function PublicacionForm({ categorias, publicacion, series = [] }
             <p className="text-sm font-medium text-zinc-800">Notificar suscriptores</p>
             <p className="text-xs text-zinc-500 mt-0.5">
               Envía esta publicación por correo a todos los suscriptores activos.
+            </p>
+            <p className="text-xs text-zinc-400 mt-0.5">
+              {ultimoAviso
+                ? `Último aviso: ${new Date(ultimoAviso.creadoAt).toLocaleDateString("es", { day: "numeric", month: "long", year: "numeric" })} · ${ultimoAviso.totalEnviados} enviado${ultimoAviso.totalEnviados === 1 ? "" : "s"}${ultimoAviso.totalFallidos ? ` · ${ultimoAviso.totalFallidos} fallido${ultimoAviso.totalFallidos === 1 ? "" : "s"}` : ""} (${ultimoAviso.origen === "automatico" ? "automático" : "manual"}).`
+                : "Todavía no se ha avisado a los suscriptores de este texto."}
             </p>
             {resultadoNotif && (
               <p className={`text-xs mt-1 font-medium ${resultadoNotif.startsWith("✓") ? "text-emerald-700" : "text-red-600"}`}>

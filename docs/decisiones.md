@@ -164,3 +164,39 @@ las más instructivas.
   lenguaje corto y claro, y poner un aviso breve con enlace en cada formulario.
 - **Consecuencia:** más texto que mantener y una versión (`AVISO_VERSION`) que hay que subir al
   cambiarlo. Sigue siendo un borrador hasta que lo revise una persona profesional del derecho.
+
+### 21. El aviso a suscriptores sale solo al publicar, y una vez por texto
+- **Contexto:** el aviso de «nuevo texto» dependía de un botón en el editor. En la práctica se
+  usó dos veces en seis meses, así que quien se suscribía casi nunca recibía nada y nada lo
+  advertía.
+- **Decisión:** un único módulo (`lib/notificaciones.ts`) envía el aviso. Se dispara solo cuando
+  un texto se publica **por primera vez** (casilla marcada por defecto en el editor; la API acepta
+  `notificar: false`). Antes de enviar se reserva una fila en `EmailEnvio` ligada al texto, de modo
+  que editar y guardar de nuevo no reenvía; el botón manual reenvía a propósito (`forzar`). El envío
+  corre después de responder (`after()`), para no hacer esperar al editor.
+- **Consecuencia:** hay que aplicar la migración de `EmailEnvio` (`totalFallidos`, `origen`) antes
+  de desplegar. Un aviso consume un correo por suscriptor activo y el plan gratuito de Resend
+  tiene tope diario (100 al día cuando se escribió esto): con una lista grande hay que pasar a
+  un plan de pago o repartir los envíos. Resend no mide aperturas en este dominio (tracking
+  desactivado por privacidad), así que solo se sabe si el correo se entregó.
+- **Lección:** una función que depende de que alguien se acuerde de pulsar un botón no es una
+  función, es una intención. Y una tabla que se escribe pero nadie lee tampoco informa de nada.
+
+### 22. La pantalla de configuración se escribe para quien administra, no para quien programa
+- **Contexto:** `/admin/configuracion` listaba nombres de variables de entorno con ✔/✘, sin
+  explicar qué eran ni qué pasaba si faltaban; el aviso de «privacidad: falta» no se entendía.
+- **Decisión:** convertirla en «Estado del sitio»: servicios comprobados en vivo, lo que falta con
+  su explicación en lenguaje llano, y el inventario de tablas con su tamaño (`lib/tablasInfo.ts`).
+  Se añade una comprobación del webhook de PayPal: pagos completados sin ningún aviso recibido.
+- **Consecuencia:** cada variable nueva debe llevar `etiqueta`, `paraQue` y `siFalta` en
+  `lib/configEstado.ts`, y cada tabla nueva su entrada en `lib/tablasInfo.ts` (la pantalla marca
+  las que falten).
+
+### 23. El panel no calcula «cuánto falta para pagar Vercel»
+- **Contexto:** el «Asesor de Costos» comparaba las visitas propias con un límite de «100 000
+  vistas/mes» y sugería comprar un dominio. Vercel no cobra por visitas, y el dominio ya existía.
+- **Decisión:** retirar el porcentaje y los precios fijos; mostrar la tendencia mensual de visitas
+  propias (útil para saber cuándo mirar) y decir con claridad que el uso real —datos transferidos,
+  peticiones, funciones— solo se ve en la cuenta de Vercel.
+- **Consecuencia:** menos «precisión» aparente, pero ninguna cifra inventada. Leer el uso real
+  desde el panel exigiría un token de Vercel; queda como mejora opcional.

@@ -178,6 +178,22 @@ fallo del código.
     código. Sin ella el asistente responde «no disponible». `/admin/configuracion` muestra qué variables
     existen (solo ✔/✘, nunca valores).
 
+### Boletín y mantenimiento
+34. **El aviso a suscriptores lo envía un solo módulo: `lib/notificaciones.ts`.** Sale solo al publicar un
+    texto **por primera vez** (casilla marcada por defecto en el editor; la API acepta `notificar: false`) y
+    una sola vez por texto: antes de enviar reserva una fila en `EmailEnvio` ligada al `publicacionId`. El
+    botón manual del editor reenvía a propósito (`forzar`). Solo a suscriptores `ACTIVE`; nunca se guarda a
+    quién se escribió. Resend (plan gratuito) tiene tope diario (`TOPE_DIARIO_RESEND`) y aquí no mide
+    aperturas. Cualquier ruta nueva que publique textos debe pasar por este módulo, no enviar por su cuenta.
+35. **Variable de entorno nueva → entrada en `lib/configEstado.ts`** (con `etiqueta`, `paraQue`, `siFalta`);
+    **modelo nuevo → entrada en `lib/tablasInfo.ts`** y en [`docs/modelo-de-datos.md`](docs/modelo-de-datos.md).
+    `/admin/configuracion` («Estado del sitio») marca lo que falte. Todo dato con plazo de conservación entra
+    en `limpiarDatosVencidos()` (hoy: correos sin confirmar 30 días, sesiones vencidas 7, webhooks 90).
+36. **El panel no calcula «cuánto falta para pagar Vercel».** Vercel cobra por uso (datos, peticiones,
+    funciones), no por visitas; ese dato solo está en su cuenta. No reintroduzcas porcentajes ni precios
+    fijos de planes ajenos: cambian y se quedan desactualizados. Revisión mensual:
+    [`docs/operacion/revision-mensual.md`](docs/operacion/revision-mensual.md).
+
 ## 6. Comandos
 
 ```bash
@@ -210,8 +226,10 @@ sanear el árbol no borra el historial de Git.
 | [`docs/arquitectura.md`](docs/arquitectura.md) | Componentes, flujos y hoja de ruta |
 | [`docs/decisiones.md`](docs/decisiones.md) | Decisiones de diseño con su porqué |
 | [`docs/seguridad.md`](docs/seguridad.md) | Postura y prácticas de seguridad |
+| [`docs/modelo-de-datos.md`](docs/modelo-de-datos.md) | Qué guarda cada tabla y qué código la usa |
+| [`docs/privacidad-y-datos.md`](docs/privacidad-y-datos.md) | Datos personales, plazos de conservación y consentimiento |
 | [`docs/proceso-con-ia.md`](docs/proceso-con-ia.md) | Cómo se construyó con IA |
 | [`docs/diseno/`](docs/diseno) | Diseños aún no implementados |
 | [`docs/editorial/`](docs/editorial) | Plan de crecimiento y propuestas editoriales |
-| [`docs/operacion/`](docs/operacion) | Playbooks (actualización de dependencias) |
+| [`docs/operacion/`](docs/operacion) | Playbooks (actualización de dependencias) y revisión mensual de mantenimiento |
 | [`SECURITY.md`](SECURITY.md) | Cómo reportar una vulnerabilidad |

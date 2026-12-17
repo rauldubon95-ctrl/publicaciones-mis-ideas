@@ -276,6 +276,10 @@ export function esScanPath(pathname: string): boolean {
 //                                               no contar dos veces la misma vista;
 //                                               los conteos por país/dispositivo se conservan)
 //   · huella de IP en solicitudes de cotización → 30 días
+//   · correos del boletín SIN confirmar         → 30 días (se borra la fila; quien quiera,
+//                                                 vuelve a suscribirse)
+//   · sesiones de administración vencidas       → 7 días tras vencer (solo mantenimiento)
+//   · eventos de webhook ya procesados          → 90 días (PayPal reintenta en días, no meses)
 // La ejecuta el cron diario y, de respaldo, cualquier instancia con tráfico (1 vez cada
 // 6 horas), para que el plazo se cumpla aunque el cron esté inactivo.
 // ──────────────────────────────────────────
@@ -290,6 +294,11 @@ export async function limpiarDatosVencidos(): Promise<void> {
     prisma.vistaRecurso.updateMany({ where: { ipHash: { not: null }, creadoAt: { lt: hace(24 * hora) } }, data: { ipHash: null } }),
     prisma.vistaComic.updateMany({ where: { ipHash: { not: null }, creadoAt: { lt: hace(24 * hora) } }, data: { ipHash: null } }),
     prisma.solicitudCotizacion.updateMany({ where: { ipHash: { not: null }, creadoAt: { lt: hace(30 * 24 * hora) } }, data: { ipHash: null } }),
+    // Solo PENDING: quien confirmó (ACTIVE) o se dio de baja (UNSUBSCRIBED) se conserva
+    // según el aviso de privacidad. Un correo que nunca confirmó no tiene motivo para quedarse.
+    prisma.subscription.deleteMany({ where: { status: "PENDING", creadoAt: { lt: hace(30 * 24 * hora) } } }),
+    prisma.sesionAdmin.deleteMany({ where: { expiraAt: { lt: hace(7 * 24 * hora) } } }),
+    prisma.webhookEventoProcesado.deleteMany({ where: { procesadoAt: { lt: hace(90 * 24 * hora) } } }),
   ];
   // Cada tarea es independiente: que una falle no impide las demás.
   await Promise.allSettled(tareas);

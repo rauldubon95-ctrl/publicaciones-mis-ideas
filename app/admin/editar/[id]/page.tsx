@@ -17,13 +17,18 @@ export default async function EditarPage({ params }: Props) {
   if (!(await isAdminAuthorized())) redirect("/admin/login");
 
   const { id } = await params;
-  const [publicacion, categorias, series] = await Promise.all([
+  const [publicacion, categorias, series, ultimoAviso] = await Promise.all([
     prisma.publicacion.findUnique({
       where: { id },
       include: { etiquetas: { include: { etiqueta: true } } },
     }),
     prisma.categoria.findMany({ orderBy: { nombre: "asc" } }),
     listarOpcionesSerie().catch(() => []),
+    prisma.emailEnvio.findFirst({
+      where: { publicacionId: id },
+      orderBy: { creadoAt: "desc" },
+      select: { creadoAt: true, totalEnviados: true, totalFallidos: true, origen: true },
+    }),
   ]);
 
   if (!publicacion) notFound();
@@ -36,7 +41,12 @@ export default async function EditarPage({ params }: Props) {
         <span className="text-gray-600">Editar</span>
       </nav>
       <h1 className="text-2xl font-bold text-gray-900 mb-8">Editar publicación</h1>
-      <PublicacionForm categorias={categorias} publicacion={publicacion} series={series} />
+      <PublicacionForm
+        categorias={categorias}
+        publicacion={publicacion}
+        series={series}
+        ultimoAviso={ultimoAviso}
+      />
     </div>
   );
 }

@@ -9,7 +9,7 @@ const CONTACTO = process.env.ADMIN_EMAIL ?? "raul.dubon95@gmail.com";
 // (PRIVACIDAD_DOMICILIO / PRIVACIDAD_TELEFONO); si no están, simplemente no se muestran.
 const DOMICILIO = process.env.PRIVACIDAD_DOMICILIO?.trim() || null;
 const TELEFONO = process.env.PRIVACIDAD_TELEFONO?.trim() || null;
-const ACTUALIZADO = "16 de diciembre de 2026";
+const ACTUALIZADO = "17 de diciembre de 2026";
 
 export const metadata: Metadata = {
   title: "Aviso de privacidad",
@@ -69,10 +69,12 @@ export default function PrivacidadPage() {
         <p>Solo recojo lo necesario para cada cosa. No pido datos sensibles (salud, religión, ideología, etc.).</p>
         <ul>
           <li>
-            <strong>Boletín.</strong> Tu correo (y tu nombre, si quieres). Sirven para enviarte el boletín. Lo hago con tu
-            consentimiento: primero te pido confirmar tu correo. Los conservo hasta que te des de baja; al darte de baja
-            dejo de escribirte y guardo tu correo marcado como «dado de baja» para no volver a escribirte. Si quieres que
-            lo borre por completo, pídemelo.
+            <strong>Boletín.</strong> Tu correo (y tu nombre, si quieres). Sirven para avisarte por correo cada vez que
+            publico un texto nuevo; el aviso sale automáticamente al publicar. Lo hago con tu consentimiento: primero te
+            pido confirmar tu correo, y <strong>si no lo confirmas en 30 días lo borro</strong>. Una vez confirmado, lo
+            conservo hasta que te des de baja; al darte de baja dejo de escribirte y guardo tu correo marcado como «dado
+            de baja» para no volver a escribirte. Si quieres que lo borre por completo, pídemelo. De cada aviso solo
+            guardo cuántos correos salieron y cuántos fallaron, no a quién.
           </li>
           <li>
             <strong>Compras y donaciones.</strong> Tu correo, tu nombre (si lo das) y el monto. Sirven para entregarte lo que

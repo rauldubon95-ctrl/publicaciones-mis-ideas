@@ -120,10 +120,10 @@ export function htmlNuevaPublicacion(
       Publiqué algo nuevo que podría interesarte:
     </p>
     <h2 style="font-size:22px;font-weight:600;color:#18181b;margin:0 0 12px;line-height:1.3;font-family:Georgia,serif;">
-      ${titulo}
+      ${escapeHtml(titulo)}
     </h2>
     <p style="font-size:15px;line-height:1.7;color:#52525b;margin:0 0 28px;">
-      ${resumen}
+      ${escapeHtml(resumen)}
     </p>
     <table cellpadding="0" cellspacing="0" style="margin:0 0 40px;">
       <tr>
@@ -140,6 +140,106 @@ export function htmlNuevaPublicacion(
       <a href="${unsubscribeUrl}" style="color:#6b7280;text-decoration:underline;">Cancelar suscripción</a>
     </p>
   `);
+}
+
+// ─── Comunicado con lista de publicaciones ───────────────────────────────────
+// Para avisos que no son de UNA publicación (por ejemplo, ponerte al día tras
+// un periodo sin avisos, o un resumen mensual). Los párrafos y los datos de
+// cada publicación llegan en texto plano: aquí se escapan, nunca van como HTML.
+
+export interface PublicacionParaCorreo {
+  titulo: string;
+  resumen: string;
+  slug: string;
+  publicadoAt?: Date | string | null;
+}
+
+export interface OpcionesComunicado {
+  /** Párrafos de texto plano que van antes de la lista. */
+  parrafos: string[];
+  publicaciones: PublicacionParaCorreo[];
+  /** Párrafo de texto plano después de la lista (opcional). */
+  cierre?: string;
+  token: string;
+  nombre?: string | null;
+}
+
+function recortar(texto: string, max: number): string {
+  const limpio = texto.replace(/\s+/g, " ").trim();
+  if (limpio.length <= max) return limpio;
+  const corte = limpio.slice(0, max);
+  const ultimoEspacio = corte.lastIndexOf(" ");
+  return `${corte.slice(0, ultimoEspacio > max * 0.6 ? ultimoEspacio : max).trimEnd()}…`;
+}
+
+function fechaCorta(valor?: Date | string | null): string {
+  if (!valor) return "";
+  const d = new Date(valor);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleDateString("es", { day: "numeric", month: "long", timeZone: "America/El_Salvador" });
+}
+
+export function htmlComunicadoPublicaciones(op: OpcionesComunicado): string {
+  const unsubscribeUrl = `${BASE_URL}/api/subscribe/unsubscribe?token=${encodeURIComponent(op.token)}`;
+  const saludo = op.nombre ? `Hola <strong>${escapeHtml(op.nombre)}</strong>,` : "Hola,";
+  const parrafos = op.parrafos
+    .map(
+      (p) =>
+        `<p style="font-size:15px;line-height:1.7;color:#3f3f46;margin:0 0 16px;">${escapeHtml(p)}</p>`
+    )
+    .join("");
+  const items = op.publicaciones
+    .map((p) => {
+      const url = `${BASE_URL}/publicaciones/${encodeURIComponent(p.slug)}`;
+      const fecha = fechaCorta(p.publicadoAt);
+      return `
+    <tr><td style="padding:0 0 22px;">
+      <a href="${url}" style="font-size:18px;font-weight:600;color:#1d4ed8;text-decoration:none;line-height:1.35;font-family:Georgia,serif;">${escapeHtml(p.titulo.trim())}</a>
+      ${fecha ? `<p style="margin:3px 0 0;font-size:12px;color:#a1a1aa;font-family:sans-serif;">${escapeHtml(fecha)}</p>` : ""}
+      <p style="margin:6px 0 0;font-size:14px;line-height:1.65;color:#52525b;">${escapeHtml(recortar(p.resumen, 230))}</p>
+    </td></tr>`;
+    })
+    .join("");
+  const cierre = op.cierre
+    ? `<p style="font-size:15px;line-height:1.7;color:#3f3f46;margin:8px 0 0;">${escapeHtml(op.cierre)}</p>`
+    : "";
+  return baseLayout(`
+    <p style="font-size:16px;color:#3f3f46;margin:0 0 16px;">${saludo}</p>
+    ${parrafos}
+    <table cellpadding="0" cellspacing="0" width="100%" style="margin:24px 0 8px;border-top:1px solid #e4e4e7;padding-top:20px;">
+      <tr><td style="padding:20px 0 0;"></td></tr>
+      ${items}
+    </table>
+    ${cierre}
+    <p style="font-size:15px;color:#3f3f46;margin:24px 0 32px;">— Raúl</p>
+    <hr style="border:none;border-top:1px solid #e4e4e7;margin:0 0 20px;">
+    <p style="font-size:12px;color:#a1a1aa;margin:0;text-align:center;font-family:sans-serif;">
+      Recibiste este correo porque te suscribiste en rauldubon.org.<br>
+      <a href="${unsubscribeUrl}" style="color:#6b7280;text-decoration:underline;">Cancelar suscripción</a>
+    </p>
+  `);
+}
+
+export function textoComunicadoPublicaciones(op: OpcionesComunicado): string {
+  const lineas: string[] = [op.nombre ? `Hola ${op.nombre},` : "Hola,", ""];
+  for (const p of op.parrafos) lineas.push(p, "");
+  for (const p of op.publicaciones) {
+    const fecha = fechaCorta(p.publicadoAt);
+    lineas.push(
+      `• ${p.titulo.trim()}${fecha ? ` (${fecha})` : ""}`,
+      `  ${BASE_URL}/publicaciones/${encodeURIComponent(p.slug)}`,
+      `  ${recortar(p.resumen, 230)}`,
+      ""
+    );
+  }
+  if (op.cierre) lineas.push(op.cierre, "");
+  lineas.push(
+    "— Raúl",
+    "",
+    "Recibiste este correo porque te suscribiste en rauldubon.org.",
+    `Cancelar suscripción: ${BASE_URL}/api/subscribe/unsubscribe?token=${encodeURIComponent(op.token)}`
+  );
+  return lineas.join("\n");
 }
 
 export function htmlAccesoContenido(

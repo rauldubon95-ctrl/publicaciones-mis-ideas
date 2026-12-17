@@ -4,6 +4,10 @@ import { prisma } from "@/lib/prisma";
 import { toSlug } from "@/lib/utils";
 import { checkRateLimitDb, getIp } from "@/lib/security";
 import { ErrorSeries, aplicarAsignacion, invalidarCacheSeries, parsearAsignacion } from "@/lib/seriesAdmin";
+import { programarAvisoNuevaPublicacion } from "@/lib/notificaciones";
+
+// El aviso a suscriptores puede tardar unos segundos (se envía después de responder).
+export const maxDuration = 60;
 
 const MAX_LIMIT = 100;
 const DEFAULT_LIMIT = 50;
@@ -72,6 +76,7 @@ export async function POST(req: NextRequest) {
     esPremium,
     precioCentavos,
     resumenPublico,
+    notificar,
   } = body;
 
   if (!titulo || !resumen || !contenido) {
@@ -143,6 +148,12 @@ export async function POST(req: NextRequest) {
         : undefined,
     },
   });
+
+  // Aviso a suscriptores: por defecto SÍ al publicar. Quien llame a la API puede
+  // pasar `notificar: false` (por ejemplo, al importar varios textos de golpe).
+  if (publicacion.publicado && notificar !== false) {
+    programarAvisoNuevaPublicacion(publicacion.id);
+  }
 
   if (asignacionSerie) {
     try {
