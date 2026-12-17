@@ -14,9 +14,21 @@ interface Publicacion {
   _count: { comentarios: number; reacciones: number };
 }
 
+interface Resumen {
+  suscriptores: { activos: number; pendientes: number };
+  visitas: { ultimos7: number; previos7: number };
+  cotizacionesPendientes: number;
+  borradores: number;
+  ultimoAviso: { asunto: string; creadoAt: string; totalEnviados: number; totalFallidos: number; origen: string } | null;
+  alertas: { nivel: "aviso" | "mal"; texto: string; href: string }[];
+}
+
+const ORDEN_GRUPOS = ["Publicar", "Catálogo", "Audiencia", "Ventas y clientes", "Asistente de IA", "Sistema"];
+
 const SECCIONES = [
   {
     href: "/admin/nueva",
+    grupo: "Publicar",
     label: "Nueva publicación",
     desc: "Redactar y publicar un artículo",
     primary: true,
@@ -28,6 +40,7 @@ const SECCIONES = [
   },
   {
     href: "/admin/series",
+    grupo: "Publicar",
     label: "Series",
     desc: "Decidir qué textos forman una serie y en qué orden se leen",
     icon: (
@@ -38,6 +51,7 @@ const SECCIONES = [
   },
   {
     href: "/admin/recursos",
+    grupo: "Catálogo",
     label: "Recursos",
     desc: "PDFs, HTMLs y materiales descargables",
     icon: (
@@ -48,6 +62,7 @@ const SECCIONES = [
   },
   {
     href: "/admin/libros",
+    grupo: "Catálogo",
     label: "Libros",
     desc: "Subir y gestionar libros en PDF",
     icon: (
@@ -58,6 +73,7 @@ const SECCIONES = [
   },
   {
     href: "/admin/comics",
+    grupo: "Catálogo",
     label: "Cómics",
     desc: "Gestionar tiras cómicas e ilustraciones",
     icon: (
@@ -68,6 +84,7 @@ const SECCIONES = [
   },
   {
     href: "/admin/tableros",
+    grupo: "Catálogo",
     label: "Dashboards",
     desc: "Subir y publicar plantillas Excel",
     icon: (
@@ -78,6 +95,7 @@ const SECCIONES = [
   },
   {
     href: "/admin/servicios",
+    grupo: "Ventas y clientes",
     label: "Servicios",
     desc: "Consultoría: crear y editar servicios",
     icon: (
@@ -88,6 +106,7 @@ const SECCIONES = [
   },
   {
     href: "/admin/cotizaciones",
+    grupo: "Ventas y clientes",
     label: "Cotizaciones",
     desc: "Solicitudes recibidas de clientes",
     icon: (
@@ -98,8 +117,9 @@ const SECCIONES = [
   },
   {
     href: "/admin/metricas",
+    grupo: "Audiencia",
     label: "Métricas",
-    desc: "Vistas, descargas y reacciones del sitio",
+    desc: "Visitas, descargas, uso de Supabase y crecimiento del tráfico",
     icon: (
       <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24">
         <path strokeLinecap="round" strokeLinejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
@@ -108,8 +128,9 @@ const SECCIONES = [
   },
   {
     href: "/admin/observabilidad",
-    label: "IA Observabilidad",
-    desc: "Telemetría del asistente de IA",
+    grupo: "Asistente de IA",
+    label: "Observabilidad del asistente",
+    desc: "Cuántas preguntas recibe el asistente y cómo le va",
     icon: (
       <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24">
         <path strokeLinecap="round" strokeLinejoin="round" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17H3a2 2 0 01-2-2V5a2 2 0 012-2h14a2 2 0 012 2v10a2 2 0 01-2 2h-2" />
@@ -118,8 +139,9 @@ const SECCIONES = [
   },
   {
     href: "/admin/embed-backfill",
-    label: "Sincronizar embeddings",
-    desc: "Llenar el índice Vectorize con los documentos del corpus",
+    grupo: "Asistente de IA",
+    label: "Índice de búsqueda del asistente",
+    desc: "Actualizar lo que el asistente sabe de tus textos",
     icon: (
       <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24">
         <path strokeLinecap="round" strokeLinejoin="round" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4" />
@@ -128,6 +150,7 @@ const SECCIONES = [
   },
   {
     href: "/admin/aportes",
+    grupo: "Asistente de IA",
     label: "Aportes del asistente",
     desc: "Preguntas que las personas aceptaron compartir para mejorarlo",
     icon: (
@@ -138,8 +161,9 @@ const SECCIONES = [
   },
   {
     href: "/admin/configuracion",
-    label: "Configuración",
-    desc: "Qué variables de entorno existen en el servidor (sin mostrar valores)",
+    grupo: "Sistema",
+    label: "Estado del sitio",
+    desc: "Si todo está conectado, qué falta por completar y qué guarda tu base de datos",
     icon: (
       <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24">
         <path strokeLinecap="round" strokeLinejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
@@ -148,6 +172,7 @@ const SECCIONES = [
   },
   {
     href: "/admin/seguridad",
+    grupo: "Sistema",
     label: "Seguridad",
     desc: "Eventos y alertas de seguridad",
     icon: (
@@ -158,8 +183,9 @@ const SECCIONES = [
   },
   {
     href: "/admin/suscriptores",
+    grupo: "Audiencia",
     label: "Suscriptores",
-    desc: "Lista de correo y analítica de envíos",
+    desc: "Lista de correo y avisos enviados",
     icon: (
       <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24">
         <path strokeLinecap="round" strokeLinejoin="round" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
@@ -168,6 +194,7 @@ const SECCIONES = [
   },
   {
     href: "/admin/novedades",
+    grupo: "Publicar",
     label: "Novedades",
     desc: "Anuncios del panel lateral de la home",
     icon: (
@@ -178,6 +205,7 @@ const SECCIONES = [
   },
   {
     href: "/admin/monetizacion",
+    grupo: "Ventas y clientes",
     label: "Monetización",
     desc: "Todo lo que generas en un solo lugar: artículos, libros, recursos, dashboards y donaciones",
     icon: (
@@ -199,6 +227,7 @@ export default function AdminPage() {
   const [sincronizando, setSincronizando] = useState(false);
   const [resultadoSync, setResultadoSync] = useState<string | null>(null);
   const [totalDonado, setTotalDonado] = useState<number>(0);
+  const [resumen, setResumen] = useState<Resumen | null>(null);
 
   const totalPaginas = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
@@ -224,6 +253,13 @@ export default function AdminPage() {
       .then((d: { totalRecaudado: number } | null) => {
         if (d) setTotalDonado(d.totalRecaudado);
       })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    fetch("/api/admin/resumen")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: Resumen | null) => { if (d) setResumen(d); })
       .catch(() => {});
   }, []);
 
@@ -272,31 +308,99 @@ export default function AdminPage() {
         </button>
       </div>
 
-      {/* Grid de secciones */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-10">
-        {SECCIONES.map(({ href, label, desc, primary, icon }) => (
-          <Link
-            key={href}
-            href={href}
-            className={`group flex flex-col gap-3 rounded-xl border p-4 transition-all ${
-              primary
-                ? "border-brand-300 bg-brand-50 hover:border-brand-500 hover:bg-brand-100"
-                : "border-zinc-200 bg-white hover:border-brand-300 hover:shadow-xs"
-            }`}
-          >
-            <span className={`w-9 h-9 flex items-center justify-center rounded-lg ${
-              primary ? "bg-brand-700 text-white" : "bg-zinc-100 text-zinc-600 group-hover:bg-brand-100 group-hover:text-brand-700"
-            } transition-colors`}>
-              {icon}
-            </span>
-            <div>
-              <p className={`text-sm font-semibold leading-tight ${primary ? "text-brand-800" : "text-zinc-800"}`}>
-                {label}
-              </p>
-              <p className="text-xs text-zinc-400 mt-0.5 leading-snug">{desc}</p>
-            </div>
+      {/* Alertas: lo que pide atención */}
+      {resumen && resumen.alertas.length > 0 && (
+        <div className="mb-6 space-y-2" role="status">
+          {resumen.alertas.map((a) => (
+            <Link
+              key={a.texto}
+              href={a.href}
+              className={`block rounded-xl border px-4 py-3 text-sm transition-colors ${
+                a.nivel === "mal"
+                  ? "border-red-200 bg-red-50 text-red-800 hover:bg-red-100"
+                  : "border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100"
+              }`}
+            >
+              {a.texto} <span className="underline">Ver</span>
+            </Link>
+          ))}
+        </div>
+      )}
+
+      {/* Resumen */}
+      {resumen && (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-10">
+          <Link href="/admin/suscriptores" className="rounded-xl border border-zinc-200 bg-white p-4 hover:border-brand-300 transition-colors">
+            <p className="text-2xl font-semibold text-zinc-900 tabular-nums">{resumen.suscriptores.activos}</p>
+            <p className="text-xs text-zinc-500 mt-0.5">suscriptores activos</p>
+            {resumen.suscriptores.pendientes > 0 && (
+              <p className="text-[11px] text-zinc-400 mt-1">{resumen.suscriptores.pendientes} sin confirmar</p>
+            )}
           </Link>
-        ))}
+          <Link href="/admin/metricas" className="rounded-xl border border-zinc-200 bg-white p-4 hover:border-brand-300 transition-colors">
+            <p className="text-2xl font-semibold text-zinc-900 tabular-nums">{resumen.visitas.ultimos7}</p>
+            <p className="text-xs text-zinc-500 mt-0.5">visitas en 7 días</p>
+            <p className="text-[11px] text-zinc-400 mt-1">{resumen.visitas.previos7} la semana anterior</p>
+          </Link>
+          <Link href="/admin/cotizaciones" className="rounded-xl border border-zinc-200 bg-white p-4 hover:border-brand-300 transition-colors">
+            <p className={`text-2xl font-semibold tabular-nums ${resumen.cotizacionesPendientes > 0 ? "text-amber-700" : "text-zinc-900"}`}>
+              {resumen.cotizacionesPendientes}
+            </p>
+            <p className="text-xs text-zinc-500 mt-0.5">cotizaciones por atender</p>
+          </Link>
+          <Link href="/admin/suscriptores" className="rounded-xl border border-zinc-200 bg-white p-4 hover:border-brand-300 transition-colors">
+            {resumen.ultimoAviso ? (
+              <>
+                <p className="text-sm font-semibold text-zinc-900 truncate">{formatFecha(resumen.ultimoAviso.creadoAt)}</p>
+                <p className="text-xs text-zinc-500 mt-0.5">último aviso a suscriptores</p>
+                <p className="text-[11px] text-zinc-400 mt-1">{resumen.ultimoAviso.totalEnviados} enviados</p>
+              </>
+            ) : (
+              <>
+                <p className="text-sm font-semibold text-zinc-900">Ninguno aún</p>
+                <p className="text-xs text-zinc-500 mt-0.5">avisos a suscriptores</p>
+              </>
+            )}
+          </Link>
+        </div>
+      )}
+
+      {/* Secciones, agrupadas por tema */}
+      <div className="space-y-8 mb-10">
+        {ORDEN_GRUPOS.map((grupo) => {
+          const items = SECCIONES.filter((sec) => sec.grupo === grupo);
+          if (items.length === 0) return null;
+          return (
+            <section key={grupo} aria-label={grupo}>
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-3">{grupo}</h2>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                {items.map(({ href, label, desc, primary, icon }) => (
+                  <Link
+                    key={href}
+                    href={href}
+                    className={`group flex flex-col gap-3 rounded-xl border p-4 transition-all ${
+                      primary
+                        ? "border-brand-300 bg-brand-50 hover:border-brand-500 hover:bg-brand-100"
+                        : "border-zinc-200 bg-white hover:border-brand-300 hover:shadow-xs"
+                    }`}
+                  >
+                    <span className={`w-9 h-9 flex items-center justify-center rounded-lg ${
+                      primary ? "bg-brand-700 text-white" : "bg-zinc-100 text-zinc-600 group-hover:bg-brand-100 group-hover:text-brand-700"
+                    } transition-colors`}>
+                      {icon}
+                    </span>
+                    <div>
+                      <p className={`text-sm font-semibold leading-tight ${primary ? "text-brand-800" : "text-zinc-800"}`}>
+                        {label}
+                      </p>
+                      <p className="text-xs text-zinc-400 mt-0.5 leading-snug">{desc}</p>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            </section>
+          );
+        })}
       </div>
 
       {/* Stat de donaciones */}

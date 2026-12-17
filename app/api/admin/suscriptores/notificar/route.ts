@@ -1,8 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isAdminAuthorized, unauthorizedResponse } from "@/lib/adminAuth";
-import { prisma } from "@/lib/prisma";
-import { enviarNuevaPublicacion } from "@/lib/resend";
+import { notificarNuevaPublicacion } from "@/lib/notificaciones";
 
+// Un aviso a la lista puede tardar unos segundos (envío en lotes).
+export const maxDuration = 60;
+
+// Botón «Enviar correo» del editor: REENVÍA a propósito (forzar), aunque ya se haya
+// avisado de este texto. El aviso automático al publicar vive en lib/notificaciones.ts.
 export async function POST(req: NextRequest) {
   if (!(await isAdminAuthorized())) return unauthorizedResponse();
 
@@ -17,60 +21,14 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "publicacionId requerido." }, { status: 400 });
   }
 
-  const publicacion = await prisma.publicacion.findUnique({
-    where: { id: body.publicacionId, publicado: true },
-    select: { id: true, titulo: true, resumen: true, slug: true },
-  });
+  const r = await notificarNuevaPublicacion(body.publicacionId, { forzar: true, origen: "manual" });
 
-  if (!publicacion) {
+  if (r.estado === "no_encontrada" || r.estado === "no_publicada") {
     return NextResponse.json(
       { error: "Publicación no encontrada o no está publicada." },
       { status: 404 }
     );
   }
 
-  const suscriptores = await prisma.subscription.findMany({
-    where: { status: "ACTIVE" },
-    select: { email: true, nombre: true, token: true },
-  });
-
-  if (suscriptores.length === 0) {
-    return NextResponse.json({ ok: true, enviados: 0, fallidos: 0 });
-  }
-
-  // Enviar en lotes de 10 para no saturar la API de Resend
-  const LOTE = 10;
-  let enviados = 0;
-  let fallidos = 0;
-
-  for (let i = 0; i < suscriptores.length; i += LOTE) {
-    const lote = suscriptores.slice(i, i + LOTE);
-    const resultados = await Promise.allSettled(
-      lote.map((s) =>
-        enviarNuevaPublicacion(
-          s.email,
-          s.token,
-          publicacion.titulo,
-          publicacion.resumen,
-          publicacion.slug,
-          s.nombre
-        )
-      )
-    );
-    for (const r of resultados) {
-      if (r.status === "fulfilled" && r.value) enviados++;
-      else fallidos++;
-    }
-  }
-
-  // Registrar el envío para analítica (Fase 7)
-  await prisma.emailEnvio.create({
-    data: {
-      asunto: publicacion.titulo,
-      publicacionId: publicacion.id,
-      totalEnviados: enviados,
-    },
-  });
-
-  return NextResponse.json({ ok: true, enviados, fallidos, total: suscriptores.length });
+  return NextResponse.json({ ok: true, enviados: r.enviados, fallidos: r.fallidos, total: r.total });
 }

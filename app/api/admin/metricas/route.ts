@@ -48,6 +48,7 @@ const getMetricas = unstable_cache(
   const inicioMes = new Date(ahora.getFullYear(), ahora.getMonth(), 1);
   const hace30 = new Date(ahora.getTime() - 30 * 24 * 60 * 60 * 1000);
   const hace7  = new Date(ahora.getTime() - 7  * 24 * 60 * 60 * 1000);
+  const inicioHace5Meses = new Date(Date.UTC(ahora.getUTCFullYear(), ahora.getUTCMonth() - 5, 1));
 
   const [
     totalVistas,
@@ -66,6 +67,7 @@ const getMetricas = unstable_cache(
     descargasPorPais,
     vistasPorDispositivo,
     vistasUltimos7,
+    visitasPorMes,
     dbSize,
     storageStats,
   ] = await Promise.all([
@@ -117,6 +119,13 @@ const getMetricas = unstable_cache(
     `,
     prisma.vistaPublicacion.count({ where: { creadoAt: { gte: hace7 } } }),
 
+    // Visitas a textos por mes (6 meses, el actual incluido), para ver hacia dónde crece el tráfico.
+    prisma.$queryRaw<{ mes: string; total: number }[]>`
+      SELECT TO_CHAR("creadoAt" AT TIME ZONE 'UTC', 'YYYY-MM') AS mes, COUNT(*)::int AS total
+      FROM "VistaPublicacion" WHERE "creadoAt" >= ${inicioHace5Meses}
+      GROUP BY mes ORDER BY mes ASC
+    `,
+
     // Tamaño de la base de datos (bytes)
     prisma.$queryRaw<{ bytes: bigint }[]>`
       SELECT pg_database_size(current_database())::bigint AS bytes
@@ -149,7 +158,7 @@ const getMetricas = unstable_cache(
       totalComentarios, vistasUltimos7,
       totalVistasComics, totalVistasRecursos,
     },
-    graficos: { vistasPorDia, descargasPorDia },
+    graficos: { vistasPorDia, descargasPorDia, visitasPorMes },
     tablas: { topArticulos, vistasPorPais, descargasPorPais, vistasPorDispositivo },
     supabase: {
       dbBytes: dbSize,

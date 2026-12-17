@@ -24,10 +24,21 @@ interface CrecimientoItem {
   total: number;
 }
 
+interface Envio {
+  id: string;
+  asunto: string;
+  creadoAt: string;
+  totalEnviados: number;
+  totalFallidos: number;
+  origen: string;
+}
+
 interface DatosAPI {
   stats: Stats;
   suscriptores: Suscriptor[];
   crecimiento: CrecimientoItem[];
+  envios: Envio[];
+  topeDiario: number;
 }
 
 const ESTADO_LABEL: Record<string, string> = {
@@ -67,7 +78,9 @@ export default function AdminSuscriptoresPage() {
 
   if (!datos) return null;
 
-  const { stats, suscriptores, crecimiento } = datos;
+  const { stats, suscriptores, crecimiento, envios, topeDiario } = datos;
+  // Un aviso consume un correo por suscriptor activo; el plan gratuito de Resend tiene tope diario.
+  const cercaDelTope = stats.activos >= Math.floor(topeDiario * 0.8);
 
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 py-12">
@@ -158,14 +171,62 @@ export default function AdminSuscriptoresPage() {
         )}
       </div>
 
-      {/* Nota sobre envío de notificaciones */}
+      {/* Historial de avisos */}
+      <div className="mt-6 bg-white border border-zinc-200 rounded-xl overflow-hidden">
+        <div className="px-6 py-4 border-b border-zinc-100">
+          <h2 className="text-xs font-semibold text-zinc-400 uppercase tracking-widest">
+            Avisos enviados
+          </h2>
+          <p className="text-xs text-zinc-400 mt-1">
+            Cuántos correos salieron en cada aviso. «Fallidos» son los que Resend no pudo entregar.
+          </p>
+        </div>
+        {envios.length === 0 ? (
+          <p className="px-6 py-8 text-sm text-zinc-400 text-center">Todavía no se ha enviado ningún aviso.</p>
+        ) : (
+          <div className="divide-y divide-zinc-100">
+            {envios.map((e) => (
+              <div key={e.id} className="px-6 py-3 flex items-center gap-4">
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm text-zinc-800 truncate">{e.asunto}</p>
+                  <p className="text-xs text-zinc-400 mt-0.5">
+                    {formatFecha(e.creadoAt)} · {e.origen === "automatico" ? "automático al publicar" : "enviado a mano"}
+                  </p>
+                </div>
+                <div className="text-right shrink-0 text-xs tabular-nums">
+                  <p className="text-emerald-700 font-medium">{e.totalEnviados} enviados</p>
+                  {e.totalFallidos > 0 && <p className="text-red-600">{e.totalFallidos} fallidos</p>}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Cómo funciona */}
       <div className="mt-6 p-4 bg-blue-50 border border-blue-100 rounded-xl">
-        <p className="text-sm text-blue-800 font-medium mb-1">Cómo notificar suscriptores</p>
-        <p className="text-xs text-blue-700 leading-relaxed">
-          Al editar una publicación en el panel admin, encontrarás el botón
-          <strong> &ldquo;Notificar suscriptores&rdquo;</strong> en la sección de publicación.
-          Solo se envía a los suscriptores con estado <em>Activo</em>.
-        </p>
+        <p className="text-sm text-blue-800 font-medium mb-1">Cómo se avisa a los suscriptores</p>
+        <ul className="text-xs text-blue-700 leading-relaxed list-disc pl-4 space-y-1">
+          <li>
+            <strong>Automático:</strong> al publicar un texto por primera vez, el editor trae marcada la casilla
+            «Avisar a los suscriptores». Se envía una sola vez por texto, aunque lo edites después.
+          </li>
+          <li>
+            <strong>A mano:</strong> en el editor de un texto ya publicado está el botón «Enviar correo», que reenvía
+            a propósito (por ejemplo, para un texto publicado antes de que existiera el aviso automático).
+          </li>
+          <li>Solo se escribe a quienes están en estado <em>Activo</em> (confirmaron su correo).</li>
+          <li>
+            Resend <strong>no mide aperturas</strong> en tu dominio (el seguimiento está desactivado a propósito, por
+            privacidad): sabrás si el correo se entregó, no si se leyó.
+          </li>
+        </ul>
+        {cercaDelTope && (
+          <p className="mt-3 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+            Atención: tienes {stats.activos} suscriptores activos y el plan gratuito de Resend permite unos {topeDiario}{" "}
+            correos al día (confírmalo en tu cuenta). Un aviso a más personas que ese tope dejaría correos sin enviar.
+          </p>
+        )}
       </div>
     </div>
   );

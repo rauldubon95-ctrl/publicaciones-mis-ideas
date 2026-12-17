@@ -4,6 +4,10 @@ import { prisma } from "@/lib/prisma";
 import { toSlug } from "@/lib/utils";
 import { syncPublicacionToD1 } from "@/lib/d1Sync";
 import { ErrorSeries, aplicarAsignacion, invalidarCacheSeries, parsearAsignacion } from "@/lib/seriesAdmin";
+import { programarAvisoNuevaPublicacion } from "@/lib/notificaciones";
+
+// El aviso a suscriptores puede tardar unos segundos (se envía después de responder).
+export const maxDuration = 60;
 
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   if (!(await isAdminAuthorized())) return unauthorizedResponse();
@@ -24,6 +28,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     esPremium,
     precioCentavos,
     resumenPublico,
+    notificar,
   } = body as Record<string, unknown>;
 
   if (
@@ -109,6 +114,13 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       etiquetas: { create: nuevasEtiquetas },
     },
   });
+
+  // Aviso a suscriptores: solo cuando un texto se publica POR PRIMERA VEZ (nunca
+  // estuvo publicado: publicadoAt vacío). Editar un texto ya publicado no avisa;
+  // para eso está el botón manual. `notificar: false` lo omite.
+  if (publicacion.publicado && !existente.publicado && !existente.publicadoAt && notificar !== false) {
+    programarAvisoNuevaPublicacion(publicacion.id);
+  }
 
   // La decisión de serie se aplica con el texto ya guardado (usa el id, así
   // que cambiar el slug no rompe la pertenencia a la serie).

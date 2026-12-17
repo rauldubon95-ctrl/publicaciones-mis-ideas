@@ -16,6 +16,7 @@ interface Resumen {
   totalVistasComics: number; totalVistasRecursos: number;
 }
 interface DatoDia      { dia: string; total: number }
+interface DatoMes      { mes: string; total: number }
 interface TopArticulo  { titulo: string; slug: string; vistas: number; descargas: number }
 interface DatoPais     { pais: string; total: number }
 interface DatoDispositivo { dispositivo: string; total: number }
@@ -30,7 +31,7 @@ interface SupabaseStats {
 
 interface Metricas {
   resumen: Resumen;
-  graficos: { vistasPorDia: DatoDia[]; descargasPorDia: DatoDia[] };
+  graficos: { vistasPorDia: DatoDia[]; descargasPorDia: DatoDia[]; visitasPorMes: DatoMes[] };
   tablas: { topArticulos: TopArticulo[]; vistasPorPais: DatoPais[]; descargasPorPais: DatoPais[]; vistasPorDispositivo: DatoDispositivo[] };
   supabase: SupabaseStats;
 }
@@ -171,7 +172,10 @@ function IndicadorSupabase({ stats }: { stats: SupabaseStats }) {
             ))}
           </div>
           <p className="text-xs text-zinc-300 mt-3 text-center">
-            Plan Pro: $25 USD/mes · 8 GB DB · 100 GB Storage · 250 GB Bandwidth
+            Plan Pro (referencia, confirma en supabase.com/pricing): $25 USD/mes · 8 GB DB · 100 GB Storage · 250 GB Bandwidth
+          </p>
+          <p className="text-xs text-zinc-400 mt-2 text-center">
+            La base de datos y el almacenamiento se miden arriba. El ancho de banda <strong>no</strong> se mide aquí: míralo en el panel de Supabase.
           </p>
         </div>
       </div>
@@ -179,78 +183,63 @@ function IndicadorSupabase({ stats }: { stats: SupabaseStats }) {
   );
 }
 
-// ─── Consejero de costos ──────────────────────────────────────────────────────
-function ConsejoCostos({ vistas }: { vistas: number }) {
-  const porMes = vistas;
-  const limiteHobby = 100_000;
-  const pctUso = Math.min(Math.round((porMes / limiteHobby) * 100), 100);
-
-  let estado: "ok" | "atencion" | "urgente" = "ok";
-  let consejo = "";
-  let colorBarra = "bg-emerald-500";
-
-  if (pctUso >= 80) {
-    estado = "urgente";
-    consejo = "Estás cerca del límite del plan gratuito de Vercel. Considera pasar al plan Pro ($20/mes) para evitar interrupciones.";
-    colorBarra = "bg-red-500";
-  } else if (pctUso >= 50) {
-    estado = "atencion";
-    consejo = "Uso moderado — bien por ahora. Si el crecimiento continúa, en 1-2 meses podrías necesitar el plan Pro.";
-    colorBarra = "bg-amber-500";
-  } else {
-    consejo = "Estás en zona segura. El plan gratuito de Vercel es suficiente para tu nivel de tráfico actual.";
-  }
-
-  const iconos: Record<string, string> = { ok: "✓", atencion: "!", urgente: "⚠" };
-  const colores: Record<string, string> = {
-    ok: "bg-emerald-50 border-emerald-200 text-emerald-800",
-    atencion: "bg-amber-50 border-amber-200 text-amber-800",
-    urgente: "bg-red-50 border-red-200 text-red-800",
-  };
+// ─── Tráfico y cuándo mirar Vercel ────────────────────────────────────────────
+// Importante: aquí solo se puede mostrar lo que cuenta ESTE sitio (una visita por
+// persona cada pocas horas, sin bots). Vercel cobra por otras cosas (datos
+// transferidos, peticiones, tiempo de funciones) que solo ve en su propio panel,
+// así que NO se calcula aquí ningún «porcentaje del plan».
+function SeguimientoUso({ visitasPorMes }: { visitasPorMes: DatoMes[] }) {
+  const maximo = Math.max(...visitasPorMes.map((m) => m.total), 1);
+  const mesActual = new Date().toISOString().slice(0, 7);
+  const nombreMes = (mes: string) =>
+    new Date(`${mes}-15T12:00:00Z`).toLocaleDateString("es", { month: "short", timeZone: "UTC" });
 
   return (
-    <div className="bg-white border border-zinc-200 p-6">
+    <div className="bg-white border border-zinc-200 p-6 mt-6">
       <h3 className="text-xs font-semibold text-zinc-400 uppercase tracking-widest mb-4">
-        Asesor de Costos
+        Tráfico y cuándo mirar Vercel
       </h3>
 
-      <div className={`border rounded-sm p-4 mb-5 text-sm flex gap-3 ${colores[estado]}`}>
-        <span className="font-bold text-base leading-none mt-0.5">{iconos[estado]}</span>
-        <p>{consejo}</p>
-      </div>
-
-      <div className="space-y-3 text-sm">
-        <div>
-          <div className="flex justify-between text-xs text-zinc-500 mb-1">
-            <span>Uso del plan Vercel Hobby (gratuito)</span>
-            <span className="font-medium">{porMes.toLocaleString()} / {limiteHobby.toLocaleString()} vistas/mes</span>
+      {visitasPorMes.length === 0 ? (
+        <p className="text-zinc-300 text-sm mb-5">Sin datos aún</p>
+      ) : (
+        <div className="mb-5">
+          <p className="text-xs font-medium text-zinc-500 mb-3">Visitas a tus textos por mes</p>
+          <div className="flex items-end gap-3 h-28">
+            {visitasPorMes.map((m) => (
+              <div key={m.mes} className="flex-1 flex flex-col items-center justify-end gap-1 h-full">
+                <span className="text-xs text-zinc-500 tabular-nums">{m.total.toLocaleString()}</span>
+                <div
+                  className={`w-full rounded-xs ${m.mes === mesActual ? "bg-brand-300" : "bg-brand-600"}`}
+                  style={{ height: `${Math.max(Math.round((m.total / maximo) * 100), 4)}%` }}
+                />
+                <span className="text-[10px] text-zinc-400 capitalize">
+                  {nombreMes(m.mes)}{m.mes === mesActual ? " *" : ""}
+                </span>
+              </div>
+            ))}
           </div>
-          <div className="h-2 bg-zinc-100 rounded-full overflow-hidden">
-            <div className={`h-full ${colorBarra} rounded-full transition-all`} style={{ width: `${pctUso}%` }} />
-          </div>
-          <p className="text-xs text-zinc-400 mt-1">{pctUso}% utilizado</p>
+          <p className="text-[11px] text-zinc-400 mt-2">* mes en curso, todavía incompleto.</p>
         </div>
+      )}
 
-        <div className="pt-3 border-t border-zinc-100 space-y-2 text-xs text-zinc-600">
-          <p className="font-semibold text-zinc-700 text-xs uppercase tracking-wider mb-2">Referencia de precios</p>
-          <div className="grid grid-cols-2 gap-2">
-            <div className="border border-zinc-200 rounded-sm p-3">
-              <p className="font-semibold text-zinc-800">Vercel Hobby</p>
-              <p className="text-emerald-700 font-bold text-base mt-0.5">Gratis</p>
-              <p className="text-zinc-400 mt-1">100k vistas/mes · 1 proyecto · Sin dominio personalizado en SSL avanzado</p>
-            </div>
-            <div className="border border-brand-200 bg-brand-50 rounded-sm p-3">
-              <p className="font-semibold text-zinc-800">Vercel Pro</p>
-              <p className="text-brand-700 font-bold text-base mt-0.5">$20 USD/mes</p>
-              <p className="text-zinc-400 mt-1">Tráfico ilimitado · Analytics avanzado · Soporte prioritario</p>
-            </div>
-          </div>
-          <div className="border border-zinc-200 rounded-sm p-3 mt-2">
-            <p className="font-semibold text-zinc-800">Dominio propio (.com)</p>
-            <p className="text-zinc-600 mt-0.5">$10–$15 USD/año · Se conecta a Vercel en minutos</p>
-            <p className="text-zinc-400 mt-1">Recomendado: Namecheap, Cloudflare Registrar (más baratos) o directamente en Vercel</p>
-          </div>
-        </div>
+      <div className="border border-zinc-200 bg-zinc-50 rounded-sm p-4 text-sm text-zinc-700 space-y-3">
+        <p>
+          <strong>Estas visitas no son lo que Vercel mide.</strong> Aquí se cuenta una visita por persona cada pocas horas y
+          se dejan fuera los bots. Vercel, en cambio, no cobra por visitas sino por <em>uso</em>: datos transferidos,
+          peticiones y tiempo de las funciones, que incluyen bots, imágenes y archivos. Por eso no se puede calcular desde
+          aquí «cuánto falta» para pagar.
+        </p>
+        <p>
+          <strong>Dónde ver el uso real:</strong> en tu cuenta de Vercel, en la sección de uso (<em>Usage</em>). Conviene
+          mirarla una vez al mes; Vercel también te avisa por correo cuando te acercas a un límite. Lo que aquí sí sirve es
+          ver si el tráfico <em>sube</em>: si las barras crecen mes a mes, revisa Vercel con más frecuencia.
+        </p>
+        <p>
+          <strong>Otra cosa que revisar, aparte del tráfico:</strong> el plan gratuito de Vercel (Hobby) está pensado para
+          proyectos personales. Tu sitio cobra por libros, recursos y servicios, así que confirma en los términos de Vercel
+          (vercel.com/pricing) si ese uso permite seguir en el plan gratuito. No lo he podido verificar por ti.
+        </p>
       </div>
     </div>
   );
@@ -535,8 +524,8 @@ export default function MetricasPage() {
       {/* Indicadores Supabase */}
       <IndicadorSupabase stats={data.supabase} />
 
-      {/* Asesor de costos Vercel */}
-      <ConsejoCostos vistas={resumen.vistasEstesMes} />
+      {/* Tráfico y cuándo mirar Vercel */}
+      <SeguimientoUso visitasPorMes={graficos.visitasPorMes ?? []} />
     </div>
   );
 }

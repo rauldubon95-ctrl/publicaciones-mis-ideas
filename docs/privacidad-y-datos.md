@@ -38,7 +38,10 @@ explica el diseño que lo respalda.
 | Huella de IP en solicitudes de cotización | detectar abusos | ~30 días |
 | Telemetría del asistente (sin texto) | vigilar errores y tiempos | 7 días |
 | **Aporte al asistente** (pregunta, respuesta, comentario) | revisarlo para mejorar el asistente | **180 días**, o antes si la persona lo borra con su código |
-| Correo del boletín | enviar el boletín | hasta la baja; se conserva marcado como «dado de baja» |
+| Correo del boletín **sin confirmar** | esperar a que la persona confirme | **30 días**; pasado ese plazo se borra la fila (`limpiarDatosVencidos`) |
+| Correo del boletín confirmado | avisar de cada texto nuevo | hasta la baja; se conserva marcado como «dado de baja» |
+| Registro de avisos enviados (`EmailEnvio`) | saber cuántos salieron y cuántos fallaron | sin plazo; **no guarda a quién** |
+| Sesiones de administración vencidas | solo mantenimiento | se borran 7 días después de vencer |
 
 ## El asistente de IA y la retroalimentación
 

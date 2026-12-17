@@ -203,8 +203,6 @@ model RecursoHtml {
   resumenPublico String?         // texto visible antes del muro (fallback a descripcion)
   vistas         VistaRecurso[]
   pedidos        PedidoRecurso[]
-
-  @@index([slug])
 }
 
 model PedidoRecurso {
@@ -240,8 +238,6 @@ model Comic {
   actualizadoAt DateTime      @updatedAt
   paginas       PaginaComic[]
   vistas        VistaComic[]
-
-  @@index([slug])
 }
 
 model PaginaComic {
@@ -278,7 +274,6 @@ model RateLimitDb {
   resetAt        DateTime
   bloqueadoHasta DateTime?
 
-  @@index([clave])
   @@index([resetAt])
 }
 
@@ -412,17 +407,23 @@ model Subscription {
   creadoAt       DateTime  @default(now())
 
   @@index([status])
-  @@index([token])
   @@index([creadoAt])
 }
 
 // ─── Registro de envíos masivos (Fase 7 — analítica de audiencia) ─────────────
+// Una fila por aviso enviado a la lista. NO guarda a quién (ni correos): solo
+// cuántos salieron y cuántos fallaron. `publicacionId` evita avisar dos veces
+// del mismo texto (ver lib/notificaciones.ts).
 model EmailEnvio {
   id            String       @id @default(cuid())
   asunto        String
   publicacionId String?
   publicacion   Publicacion? @relation(fields: [publicacionId], references: [id], onDelete: SetNull)
   totalEnviados Int          @default(0)
+  totalFallidos Int          @default(0)
+  // "automatico" = al publicar | "manual" = botón del editor
+  origen        String       @default("manual")
+  // Reservado: Resend no mide aperturas en este dominio (tracking desactivado).
   totalAbiertos Int          @default(0)
   creadoAt      DateTime     @default(now())
 
