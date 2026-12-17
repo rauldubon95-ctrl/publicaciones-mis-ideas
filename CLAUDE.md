@@ -61,7 +61,7 @@ Plantilla completa en [`.env.example`](.env.example).
 | Admin | `ADMIN_PASSWORD`, `SESSION_SIGNING_SECRET` |
 | Worker de IA | `WORKER_URL`, `D1_SYNC_SECRET` |
 | Pagos | `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET`, `PAYPAL_ENV`, `PAYPAL_WEBHOOK_ID` |
-| Correo | `RESEND_API_KEY`, `FROM_EMAIL`, `ADMIN_EMAIL` |
+| Correo | `RESEND_API_KEY`, `FROM_EMAIL`, `ADMIN_EMAIL`, `COPIA_AVISOS_EMAIL` (opcional) |
 | Operación | `NEXT_PUBLIC_APP_URL`, `HEALTH_TOKEN`, `CRON_SECRET` |
 | Aviso de privacidad (opcionales) | `PRIVACIDAD_DOMICILIO`, `PRIVACIDAD_TELEFONO` |
 
@@ -183,7 +183,8 @@ fallo del código.
     texto **por primera vez** (casilla marcada por defecto en el editor; la API acepta `notificar: false`) y
     una sola vez por texto: antes de enviar reserva una fila en `EmailEnvio` ligada al `publicacionId`. El
     botón manual del editor reenvía a propósito (`forzar`). Solo a suscriptores `ACTIVE`; nunca se guarda a
-    quién se escribió. Resend (plan gratuito) tiene tope diario (`TOPE_DIARIO_RESEND`) y aquí no mide
+    quién se escribió. Quien administra recibe **una** copia por aviso con el resultado
+    (`COPIA_AVISOS_EMAIL`, o `ADMIN_EMAIL` si falta). Resend (plan gratuito) tiene tope diario (`TOPE_DIARIO_RESEND`) y aquí no mide
     aperturas. Cualquier ruta nueva que publique textos debe pasar por este módulo, no enviar por su cuenta.
 35. **Variable de entorno nueva → entrada en `lib/configEstado.ts`** (con `etiqueta`, `paraQue`, `siFalta`);
     **modelo nuevo → entrada en `lib/tablasInfo.ts`** y en [`docs/modelo-de-datos.md`](docs/modelo-de-datos.md).

@@ -9,13 +9,15 @@
 //    antes de enviar se reserva una fila en EmailEnvio con su publicacionId.
 //    El botón manual pasa `forzar: true` para reenviar a propósito.
 //  · Nunca se guarda a quién se escribió: solo cuántos salieron y cuántos fallaron.
+//  · Quien administra recibe UNA copia por aviso con el resultado (enviarCopiaAviso);
+//    si esa copia falla, el aviso a los suscriptores no se ve afectado.
 //
 // Límite a tener presente: Resend (plan gratuito) permite 100 correos al día. Un
 // aviso a más suscriptores que ese tope dejaría fallidos; ver TOPE_DIARIO_RESEND.
 
 import { after } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { enviarNuevaPublicacion } from "@/lib/resend";
+import { enviarCopiaAviso, enviarNuevaPublicacion } from "@/lib/resend";
 
 /** Tope diario de correos del plan gratuito de Resend (referencia; confírmalo en tu cuenta). */
 export const TOPE_DIARIO_RESEND = 100;
@@ -109,6 +111,17 @@ export async function notificarNuevaPublicacion(
     where: { id: envio.id },
     data: { totalEnviados: enviados, totalFallidos: fallidos },
   });
+
+  // Tu copia: un solo correo con el resultado. Nunca debe tumbar el aviso ya enviado.
+  await enviarCopiaAviso({
+    titulo: publicacion.titulo,
+    resumen: publicacion.resumen,
+    slug: publicacion.slug,
+    enviados,
+    fallidos,
+    total: suscriptores.length,
+    origen,
+  }).catch(() => false);
 
   return { estado: "enviado", enviados, fallidos, total: suscriptores.length };
 }

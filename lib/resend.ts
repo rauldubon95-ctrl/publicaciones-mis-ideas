@@ -32,6 +32,8 @@ function escapeHtml(text: string): string {
 const FROM = process.env.FROM_EMAIL ?? "Raúl Dubón <noreply@rauldubon.org>";
 const BASE_URL = process.env.NEXT_PUBLIC_APP_URL ?? "https://rauldubon.org";
 const ADMIN_EMAIL = process.env.ADMIN_EMAIL ?? "raul.dubon95@gmail.com";
+// A dónde llega tu copia de cada aviso a suscriptores. Si no se define, va a ADMIN_EMAIL.
+const COPIA_AVISOS = process.env.COPIA_AVISOS_EMAIL?.trim() || ADMIN_EMAIL;
 
 // ─── Plantillas HTML ──────────────────────────────────────────────────────────
 
@@ -242,6 +244,47 @@ export function textoComunicadoPublicaciones(op: OpcionesComunicado): string {
   return lineas.join("\n");
 }
 
+export interface ResultadoParaCopia {
+  titulo: string;
+  resumen: string;
+  slug: string;
+  enviados: number;
+  fallidos: number;
+  total: number;
+  origen: "automatico" | "manual";
+}
+
+// Copia para quien administra: el mismo aviso, más cuántos correos salieron. No lleva
+// enlace de baja (no es una persona suscrita) ni ningún correo de suscriptores.
+export function htmlCopiaAviso(r: ResultadoParaCopia): string {
+  const articuloUrl = `${BASE_URL}/publicaciones/${encodeURIComponent(r.slug)}`;
+  const color = r.fallidos > 0 ? "#b45309" : "#047857";
+  const estado =
+    r.fallidos > 0
+      ? `${r.enviados} de ${r.total} enviados · ${r.fallidos} fallido${r.fallidos === 1 ? "" : "s"}`
+      : `${r.enviados} de ${r.total} enviados · sin fallos`;
+  return baseLayout(`
+    <p style="font-size:14px;color:#71717a;margin:0 0 12px;font-family:sans-serif;">
+      Copia para ti del aviso ${r.origen === "automatico" ? "automático" : "enviado a mano"} a tus suscriptores.
+    </p>
+    <p style="font-size:16px;font-weight:600;color:${color};margin:0 0 24px;font-family:sans-serif;">${escapeHtml(estado)}</p>
+    <hr style="border:none;border-top:1px solid #e4e4e7;margin:0 0 24px;">
+    <h2 style="font-size:22px;font-weight:600;color:#18181b;margin:0 0 12px;line-height:1.3;font-family:Georgia,serif;">
+      ${escapeHtml(r.titulo)}
+    </h2>
+    <p style="font-size:15px;line-height:1.7;color:#52525b;margin:0 0 28px;">${escapeHtml(r.resumen)}</p>
+    <table cellpadding="0" cellspacing="0" style="margin:0 0 8px;">
+      <tr>
+        <td style="background:#1d4ed8;border-radius:6px;">
+          <a href="${articuloUrl}" style="display:inline-block;padding:12px 28px;color:#ffffff;text-decoration:none;font-size:14px;font-weight:600;font-family:sans-serif;">
+            Ver publicación →
+          </a>
+        </td>
+      </tr>
+    </table>
+  `);
+}
+
 export function htmlAccesoContenido(
   titulo: string,
   slug: string,
@@ -411,6 +454,25 @@ export async function enviarNuevaPublicacion(
       to: email,
       subject: `${titulo} — Raúl Dubón`,
       html: htmlNuevaPublicacion(titulo, resumen, slug, token, nombre),
+    });
+    return !error;
+  } catch {
+    return false;
+  }
+}
+
+export async function enviarCopiaAviso(r: ResultadoParaCopia): Promise<boolean> {
+  if (!process.env.RESEND_API_KEY) return false;
+  const asunto =
+    r.fallidos > 0
+      ? `⚠️ Copia: ${r.titulo.trim()} — ${r.enviados} de ${r.total} enviados`
+      : `Copia: ${r.titulo.trim()} — enviado a ${r.enviados} suscriptor${r.enviados === 1 ? "" : "es"}`;
+  try {
+    const { error } = await enviarConResend({
+      from: FROM,
+      to: COPIA_AVISOS,
+      subject: asunto,
+      html: htmlCopiaAviso(r),
     });
     return !error;
   } catch {
