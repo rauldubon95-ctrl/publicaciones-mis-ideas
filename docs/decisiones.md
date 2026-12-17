@@ -179,6 +179,9 @@ las más instructivas.
   tiene tope diario (100 al día cuando se escribió esto): con una lista grande hay que pasar a
   un plan de pago o repartir los envíos. Resend no mide aperturas en este dominio (tracking
   desactivado por privacidad), así que solo se sabe si el correo se entregó.
+- **Copia al administrador:** cada aviso termina con UN correo de copia (no una por suscriptor) con
+  cuántos salieron y cuántos fallaron, a `COPIA_AVISOS_EMAIL` o, si falta, a `ADMIN_EMAIL`. Una por
+  suscriptor multiplicaría el ruido y reenviaría a otra bandeja el enlace de baja personal de cada uno.
 - **Lección:** una función que depende de que alguien se acuerde de pulsar un botón no es una
   función, es una intención. Y una tabla que se escribe pero nadie lee tampoco informa de nada.
 

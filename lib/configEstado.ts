@@ -173,6 +173,14 @@ const DEFINICIONES: Definicion[] = [
     paraQue: "A dónde te llegan las alertas, las ventas y las donaciones; también aparece como contacto en el aviso de privacidad.",
     siFalta: "No te llegan las notificaciones.",
   },
+  {
+    nombre: "COPIA_AVISOS_EMAIL",
+    etiqueta: "Dónde te llega la copia de cada aviso",
+    grupo: "Correo",
+    requerida: false,
+    paraQue: "Cada vez que se avisa a los suscriptores de un texto, te llega un correo con el resultado a esta dirección.",
+    siFalta: "La copia llega a «Tu correo para avisos» (ADMIN_EMAIL).",
+  },
   // ── Operación ──
   {
     nombre: "NEXT_PUBLIC_APP_URL",
