@@ -147,6 +147,7 @@ Ideas con diseño ya escrito o aplazadas a propósito hasta tener evidencia de u
 - **Orquestación multi-worker**: repartir pasos entre Workers especializados. Aplazada;
   hoy un solo Worker es suficiente.
 - **Membresía recurrente** (PayPal Subscriptions) para desbloquear biblioteca y chat sin
-  límite.
+  límite. Planificada, no implementada
+  (ver [`diseno/membresia-recurrente-paypal.md`](diseno/membresia-recurrente-paypal.md)).
 - **Analítica de tráfico** para medir el origen de las visitas
   (ver [`editorial/plan-crecimiento-web.md`](editorial/plan-crecimiento-web.md)).
