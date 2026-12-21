@@ -125,6 +125,30 @@
   scroll-margin-top: 6rem;
 }
 
+/* Notas al pie (remark-gfm: <sup> con enlace + <section data-footnotes>). Separadas
+   del texto, más pequeñas, y con margen para no quedar bajo el encabezado fijo al
+   saltar desde la llamada o desde el enlace de vuelta. */
+.prose section[data-footnotes] {
+  margin-top: 3.5rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid #d4d4d8; /* zinc-300 */
+  font-size: 0.9em;
+}
+.prose section[data-footnotes] > :where(h2, h3) {
+  margin-top: 0;
+  font-size: 1.125rem;
+}
+.prose section[data-footnotes] li {
+  scroll-margin-top: 6rem;
+}
+.prose sup:has(> a[data-footnote-ref]) {
+  scroll-margin-top: 6rem;
+}
+.prose sup > a[data-footnote-ref] {
+  text-decoration: none;
+  padding-inline: 0.1em;
+}
+
 /* Índice del artículo (components/IndiceArticulo.tsx), guía scrollspy.
    scroll-target-group hace que el navegador (Chrome 140+) sepa qué enlace
    apunta a la sección visible (:target-current); el script lo lee y pone la

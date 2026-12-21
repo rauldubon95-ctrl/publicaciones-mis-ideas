@@ -17,3 +17,17 @@ export function urlTransformArticulo(url: string, key: string, node: { tagName?:
 export function quitarImagenesMarkdown(markdown: string): string {
   return markdown.replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1");
 }
+
+// Notas al pie (sintaxis `[^1]` de GFM, que remark-gfm convierte en llamada ¹ + nota con
+// enlace de vuelta). Las etiquetas por defecto salen en inglés («Footnotes», «Back to
+// reference»); aquí se traducen. Se pasan a ReactMarkdown como `remarkRehypeOptions`.
+export const OPCIONES_NOTAS_AL_PIE = {
+  footnoteLabel: "Notas",
+  footnoteBackLabel: "Volver al texto",
+};
+
+// En la vista de impresión el título «Notas» debe verse (por defecto va oculto).
+export const OPCIONES_NOTAS_AL_PIE_IMPRESION = {
+  ...OPCIONES_NOTAS_AL_PIE,
+  footnoteLabelProperties: {},
+};

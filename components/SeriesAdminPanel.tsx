@@ -25,7 +25,7 @@ function firma(s: SerieAdmin): string {
     s.visible,
     s.amazonUrl ?? "",
     s.avisada,
-    s.capitulos.map((c) => `${c.id}:${c.etiqueta ?? ""}:${c.seccion ?? ""}`).join("|"),
+    s.capitulos.map((c) => `${c.id}:${c.publicado ? 1 : 0}:${c.etiqueta ?? ""}:${c.seccion ?? ""}`).join("|"),
   ].join("§");
 }
 
@@ -123,6 +123,17 @@ export default function SeriesAdminPanel({ inicial }: { inicial: Datos }) {
     } finally {
       setOcupado(false);
     }
+  }
+
+  /** Publica de una vez los borradores de la serie. NO avisa a los suscriptores. */
+  async function publicarBorradoresSerie(serie: SerieAdmin): Promise<void> {
+    await ejecutar(
+      async () => {
+        const r = await api(`/api/admin/series/${serie.id}/publicar`, "POST");
+        return r;
+      },
+      `Borradores de «${serie.titulo}» publicados. No se avisó a nadie: usa «Avisar a suscriptores» cuando quieras mandar el correo de la serie.`,
+    );
   }
 
   async function crear(e: React.FormEvent) {
@@ -267,6 +278,7 @@ export default function SeriesAdminPanel({ inicial }: { inicial: Datos }) {
                       ejecutar(() => api(`/api/admin/series/${s.id}`, "PUT", datos), "Datos de la serie guardados.")
                     }
                     onAvisar={(forzar) => avisarSerie(s, forzar)}
+                    onPublicarBorradores={() => void publicarBorradoresSerie(s)}
                     onGuardarCapitulos={(lista) =>
                       ejecutar(
                         () => api(`/api/admin/series/${s.id}/capitulos`, "PUT", { capitulos: lista }),
@@ -439,11 +451,12 @@ interface PropsTarjeta {
   onMover: (dir: -1 | 1) => void;
   onGuardarDatos: (datos: { titulo?: string; descripcion?: string; unidad?: Unidad; visible?: boolean; amazonUrl?: string }) => Promise<boolean>;
   onAvisar: (forzar: boolean) => void;
+  onPublicarBorradores: () => void;
   onGuardarCapitulos: (lista: { id: string; etiqueta: string | null; seccion: string | null }[]) => Promise<boolean>;
   onEliminar: () => void;
 }
 
-function TarjetaSerie({ serie, indice, total, sinSerie, ocupado, onMover, onGuardarDatos, onAvisar, onGuardarCapitulos, onEliminar }: PropsTarjeta) {
+function TarjetaSerie({ serie, indice, total, sinSerie, ocupado, onMover, onGuardarDatos, onAvisar, onPublicarBorradores, onGuardarCapitulos, onEliminar }: PropsTarjeta) {
   const uid = useId();
   const [caps, setCaps] = useState<CapituloAdmin[]>(serie.capitulos);
   const [editando, setEditando] = useState(false);
@@ -483,6 +496,7 @@ function TarjetaSerie({ serie, indice, total, sinSerie, ocupado, onMover, onGuar
   }
 
   const publicados = serie.capitulos.filter((c) => c.publicado).length;
+  const borradores = serie.capitulos.length - publicados;
 
   return (
     <article className="rounded-xl border border-zinc-200 bg-white p-5">
@@ -514,6 +528,19 @@ function TarjetaSerie({ serie, indice, total, sinSerie, ocupado, onMover, onGuar
             <Link href={`/series/${serie.slug}`} target="_blank" rel="noopener" className={botonMini}>
               Ver en el sitio
             </Link>
+          )}
+          {borradores > 0 && (
+            <button
+              type="button"
+              disabled={ocupado}
+              className={`${botonMini} border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100`}
+              onClick={() => {
+                const msg = `¿Publicar ahora los ${borradores} ${borradores === 1 ? "borrador" : "borradores"} de «${serie.titulo}»?\n\nQuedan visibles para todo el mundo. NO se avisa a los suscriptores: el correo de la serie es un paso aparte.`;
+                if (confirm(msg)) onPublicarBorradores();
+              }}
+            >
+              Publicar {borradores} {borradores === 1 ? "borrador" : "borradores"}
+            </button>
           )}
           {serie.visible && publicados > 0 && (
             <button
