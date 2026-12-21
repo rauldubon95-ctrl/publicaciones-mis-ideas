@@ -19,6 +19,7 @@ import JsonLd from "@/components/JsonLd";
 import { BASE_URL, breadcrumbJsonLd, canonicalUrl, ogImagenes, recortarDescripcion, SITE_NAME } from "@/lib/seo";
 import IndiceArticulo from "@/components/IndiceArticulo";
 import { serieDePublicacion, rotuloCapitulo } from "@/lib/series";
+import { relEnlaceCompra } from "@/lib/enlaceLibro";
 import { caracteresLegibles, formatoMinutos, minutosDeTexto } from "@/lib/lectura";
 import slugify from "slugify";
 import { Children, isValidElement, type ReactNode } from "react";
@@ -407,6 +408,20 @@ export default async function PublicacionPage({ params, searchParams }: Props) {
                       </Link>
                     )}
                   </div>
+                  {enSerie.serie.amazonUrl && (
+                    <p className="mt-5 text-sm text-zinc-600">
+                      ¿Prefieres tenerlo completo?{" "}
+                      <a
+                        href={enSerie.serie.amazonUrl}
+                        target="_blank"
+                        rel={relEnlaceCompra(enSerie.serie.amazonUrl)}
+                        className={enlaceTexto}
+                      >
+                        El libro está disponible en Amazon
+                        <span className="visually-hidden"> (se abre en una pestaña nueva)</span>
+                      </a>
+                    </p>
+                  )}
                 </nav>
               )}
 

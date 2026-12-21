@@ -27,7 +27,7 @@ export const AREAS = [
 export const TABLAS: Record<string, InfoTabla> = {
   // ── Textos y series ──
   Publicacion: { area: "Textos y series", descripcion: "Tus artículos y capítulos: título, texto, resumen y precio si son de pago." },
-  Serie: { area: "Textos y series", descripcion: "Series de lectura (libros por capítulos). Un texto pertenece a una serie o a ninguna." },
+  Serie: { area: "Textos y series", descripcion: "Series de lectura (libros por capítulos). Un texto pertenece a una serie o a ninguna. Puede llevar el enlace al libro completo en Amazon." },
   Categoria: { area: "Textos y series", descripcion: "Categorías para clasificar los textos." },
   Etiqueta: { area: "Textos y series", descripcion: "Etiquetas (palabras clave) de los textos." },
   PublicacionEtiqueta: { area: "Textos y series", descripcion: "Une cada texto con sus etiquetas." },
@@ -66,7 +66,7 @@ export const TABLAS: Record<string, InfoTabla> = {
 
   // ── Boletín ──
   Subscription: { area: "Boletín", descripcion: "Lista de suscriptores: correo, nombre opcional y estado (pendiente, activo o dado de baja).", personales: true },
-  EmailEnvio: { area: "Boletín", descripcion: "Registro de cada aviso enviado: cuántos salieron y cuántos fallaron (no guarda a quién)." },
+  EmailEnvio: { area: "Boletín", descripcion: "Registro de cada aviso enviado (de un texto o de una serie): cuántos salieron y cuántos fallaron (no guarda a quién)." },
 
   // ── Seguridad y sistema ──
   SesionAdmin: { area: "Seguridad y sistema", descripcion: "Tus sesiones en el panel. Las vencidas se borran a los 7 días." },

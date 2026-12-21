@@ -144,6 +144,93 @@ export function htmlNuevaPublicacion(
   `);
 }
 
+// ─── Aviso de una serie nueva ────────────────────────────────────────────────
+// Un SOLO correo para toda la serie (no uno por capítulo). Lleva a la página de la
+// serie en este sitio, no a Amazon: el enlace del libro vive allí.
+
+export interface SerieParaCorreo {
+  titulo: string;
+  descripcion: string;
+  slug: string;
+  /** Cuántos textos publicados tiene la serie. */
+  cantidad: number;
+  /** "capítulos", "partes" o "artículos". */
+  unidadPlural: string;
+  /** Enlace ya validado al libro completo en Amazon; si existe, el correo lo menciona. */
+  amazonUrl?: string | null;
+}
+
+export function htmlNuevaSerie(
+  serie: SerieParaCorreo,
+  token: string,
+  nombre?: string | null
+): string {
+  const serieUrl = `${BASE_URL}/series/${encodeURIComponent(serie.slug)}`;
+  const unsubscribeUrl = `${BASE_URL}/api/subscribe/unsubscribe?token=${encodeURIComponent(token)}`;
+  const saludo = nombre ? `Hola <strong>${escapeHtml(nombre)}</strong>,` : "Hola,";
+  return baseLayout(`
+    <p style="font-size:16px;color:#3f3f46;margin:0 0 16px;">${saludo}</p>
+    <p style="font-size:15px;line-height:1.7;color:#3f3f46;margin:0 0 24px;">
+      Publiqué una serie nueva, para leer en orden:
+    </p>
+    <h2 style="font-size:22px;font-weight:600;color:#18181b;margin:0 0 12px;line-height:1.3;font-family:Georgia,serif;">
+      ${escapeHtml(serie.titulo)}
+    </h2>
+    <p style="font-size:15px;line-height:1.7;color:#52525b;margin:0 0 12px;">
+      ${escapeHtml(serie.descripcion)}
+    </p>
+    <p style="font-size:14px;color:#71717a;margin:0 0 28px;font-family:sans-serif;">
+      ${serie.cantidad} ${escapeHtml(serie.unidadPlural)} disponibles
+    </p>
+    <table cellpadding="0" cellspacing="0" style="margin:0 0 32px;">
+      <tr>
+        <td style="background:#1d4ed8;border-radius:6px;">
+          <a href="${serieUrl}" style="display:inline-block;padding:12px 28px;color:#ffffff;text-decoration:none;font-size:14px;font-weight:600;font-family:sans-serif;">
+            Empezar a leer la serie →
+          </a>
+        </td>
+      </tr>
+    </table>
+    <p style="font-size:14px;line-height:1.7;color:#52525b;margin:0 0 ${serie.amazonUrl ? "12px" : "32px"};">
+      Puedes leerla en mi sitio web.
+    </p>
+    ${
+      serie.amazonUrl
+        ? `<p style="font-size:14px;line-height:1.7;color:#52525b;margin:0 0 32px;">
+      Y si prefieres tener el libro completo, también está disponible en
+      <a href="${escapeHtml(serie.amazonUrl)}" style="color:#1d4ed8;">Amazon</a>.
+    </p>`
+        : ""
+    }
+    <p style="font-size:15px;color:#3f3f46;margin:0 0 40px;">— Raúl Dubón</p>
+    <hr style="border:none;border-top:1px solid #e4e4e7;margin:0 0 20px;">
+    <p style="font-size:12px;color:#a1a1aa;margin:0;text-align:center;font-family:sans-serif;">
+      Recibiste este correo porque te suscribiste en rauldubon.org.<br>
+      <a href="${unsubscribeUrl}" style="color:#6b7280;text-decoration:underline;">Cancelar suscripción</a>
+    </p>
+  `);
+}
+
+export async function enviarNuevaSerie(
+  email: string,
+  token: string,
+  serie: SerieParaCorreo,
+  nombre?: string | null
+): Promise<boolean> {
+  if (!process.env.RESEND_API_KEY) return false;
+  try {
+    const { error } = await enviarConResend({
+      from: FROM,
+      to: email,
+      subject: `Nueva serie: ${serie.titulo} — Raúl Dubón`,
+      html: htmlNuevaSerie(serie, token, nombre),
+    });
+    return !error;
+  } catch {
+    return false;
+  }
+}
+
 // ─── Comunicado con lista de publicaciones ───────────────────────────────────
 // Para avisos que no son de UNA publicación (por ejemplo, ponerte al día tras
 // un periodo sin avisos, o un resumen mensual). Los párrafos y los datos de
@@ -252,12 +339,15 @@ export interface ResultadoParaCopia {
   fallidos: number;
   total: number;
   origen: "automatico" | "manual";
+  /** "serie" = aviso de una serie completa; por defecto, de una publicación. */
+  tipo?: "publicacion" | "serie";
 }
 
 // Copia para quien administra: el mismo aviso, más cuántos correos salieron. No lleva
 // enlace de baja (no es una persona suscrita) ni ningún correo de suscriptores.
 export function htmlCopiaAviso(r: ResultadoParaCopia): string {
-  const articuloUrl = `${BASE_URL}/publicaciones/${encodeURIComponent(r.slug)}`;
+  const esSerie = r.tipo === "serie";
+  const articuloUrl = `${BASE_URL}/${esSerie ? "series" : "publicaciones"}/${encodeURIComponent(r.slug)}`;
   const color = r.fallidos > 0 ? "#b45309" : "#047857";
   const estado =
     r.fallidos > 0
@@ -277,7 +367,7 @@ export function htmlCopiaAviso(r: ResultadoParaCopia): string {
       <tr>
         <td style="background:#1d4ed8;border-radius:6px;">
           <a href="${articuloUrl}" style="display:inline-block;padding:12px 28px;color:#ffffff;text-decoration:none;font-size:14px;font-weight:600;font-family:sans-serif;">
-            Ver publicación →
+            ${esSerie ? "Ver serie" : "Ver publicación"} →
           </a>
         </td>
       </tr>

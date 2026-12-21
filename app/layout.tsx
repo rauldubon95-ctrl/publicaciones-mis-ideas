@@ -23,6 +23,7 @@ import Footer from "@/components/Footer";
 import AsistenteChat from "@/components/AsistenteChat";
 import JsonLd from "@/components/JsonLd";
 import { BASE_URL, DEFAULT_DESCRIPTION, SITE_NAME } from "@/lib/seo";
+import { perfilesSameAs } from "@/lib/autor";
 
 export const metadata: Metadata = {
   metadataBase: new URL(BASE_URL),
@@ -57,6 +58,7 @@ const personaJsonLd = {
   url: BASE_URL,
   description: DEFAULT_DESCRIPTION,
   jobTitle: "Investigador en ciencias sociales",
+  sameAs: perfilesSameAs(),
   knowsAbout: [
     "Sociología",
     "Ciencias sociales",

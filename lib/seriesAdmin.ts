@@ -12,6 +12,7 @@ import { revalidateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { toSlug } from "@/lib/utils";
 import { UNIDADES, unidadValida, type UnidadSerie } from "@/lib/series";
+import { ErrorEnlaceLibro, normalizarEnlaceAmazon } from "@/lib/enlaceLibro";
 
 export class ErrorSeries extends Error {
   constructor(message: string, public status: number = 400) {
@@ -57,6 +58,10 @@ export interface SerieAdmin {
   unidad: UnidadSerie;
   visible: boolean;
   orden: number;
+  /** Enlace del libro completo en Amazon (ya normalizado) o null. */
+  amazonUrl: string | null;
+  /** true si ya se mandó el aviso de esta serie a los suscriptores. */
+  avisada: boolean;
   /** Todos los capítulos (también borradores), en orden. */
   capitulos: CapituloAdmin[];
 }
@@ -72,6 +77,7 @@ export async function listarSeriesAdmin(): Promise<SerieAdmin[]> {
       unidad: true,
       visible: true,
       orden: true,
+      amazonUrl: true,
       capitulos: {
         orderBy: [{ serieOrden: "asc" }, { creadoAt: "asc" }],
         select: {
@@ -85,6 +91,13 @@ export async function listarSeriesAdmin(): Promise<SerieAdmin[]> {
       },
     },
   });
+  // Series de las que ya se avisó a los suscriptores (una consulta para todas).
+  const avisos = await prisma.emailEnvio.findMany({
+    where: { serieId: { in: filas.map((f) => f.id) } },
+    select: { serieId: true },
+  });
+  const avisadas = new Set(avisos.map((a) => a.serieId));
+
   return filas.map((f) => ({
     id: f.id,
     slug: f.slug,
@@ -93,6 +106,8 @@ export async function listarSeriesAdmin(): Promise<SerieAdmin[]> {
     unidad: unidadValida(f.unidad) ? f.unidad : "Artículo",
     visible: f.visible,
     orden: f.orden,
+    amazonUrl: f.amazonUrl,
+    avisada: avisadas.has(f.id),
     capitulos: f.capitulos.map((c) => ({
       id: c.id,
       slug: c.slug,
@@ -147,10 +162,13 @@ export interface DatosSerie {
   unidad: UnidadSerie;
 }
 
-export function parsearDatosSerie(raw: unknown, parcial = false): Partial<DatosSerie> & { visible?: boolean } {
+/** Campos editables de una serie ya creada. `amazonUrl: null` quita el enlace. */
+export type CambiosSerie = Partial<DatosSerie> & { visible?: boolean; amazonUrl?: string | null };
+
+export function parsearDatosSerie(raw: unknown, parcial = false): CambiosSerie {
   if (!raw || typeof raw !== "object") throw new ErrorSeries("Cuerpo inválido");
   const r = raw as Record<string, unknown>;
-  const out: Partial<DatosSerie> & { visible?: boolean } = {};
+  const out: CambiosSerie = {};
 
   if (!parcial || r.titulo !== undefined) {
     const titulo = texto(r.titulo, MAX_TITULO);
@@ -169,6 +187,15 @@ export function parsearDatosSerie(raw: unknown, parcial = false): Partial<DatosS
   if (r.visible !== undefined) {
     if (typeof r.visible !== "boolean") throw new ErrorSeries("'visible' debe ser verdadero o falso.");
     out.visible = r.visible;
+  }
+  // undefined = no tocar · "" o null = quitar el enlace · texto = validarlo y normalizarlo.
+  if (r.amazonUrl !== undefined) {
+    try {
+      out.amazonUrl = normalizarEnlaceAmazon(r.amazonUrl);
+    } catch (err) {
+      if (err instanceof ErrorEnlaceLibro) throw new ErrorSeries(err.message);
+      throw err;
+    }
   }
   return out;
 }
@@ -197,7 +224,7 @@ export async function crearSerie(datos: DatosSerie): Promise<{ id: string; slug:
   });
 }
 
-export async function actualizarSerie(id: string, datos: Partial<DatosSerie> & { visible?: boolean }): Promise<void> {
+export async function actualizarSerie(id: string, datos: CambiosSerie): Promise<void> {
   const existe = await prisma.serie.findUnique({ where: { id }, select: { id: true } });
   if (!existe) throw new ErrorSeries("La serie no existe.", 404);
   await prisma.serie.update({ where: { id }, data: datos });

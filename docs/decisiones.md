@@ -203,3 +203,22 @@ las más instructivas.
   peticiones, funciones— solo se ve en la cuenta de Vercel.
 - **Consecuencia:** menos «precisión» aparente, pero ninguna cifra inventada. Leer el uso real
   desde el panel exigiría un token de Vercel; queda como mejora opcional.
+
+### 24. Los libros de Amazon se promueven con enlaces directos, y las series se avisan de una vez
+- **Contexto:** el autor publicó sus libros completos en Amazon y quiere darles salida desde la
+  web (sus series por capítulos) sin que Google Search Console siga marcando páginas con
+  redirecciones. El texto de `lib/autor.ts` decía «sin enlaces externos por indexación».
+- **Decisión:** (1) El enlace de compra vive en la serie (`Serie.amazonUrl`), se valida en
+  `lib/enlaceLibro.ts` (solo hosts de Amazon, forma canónica `/dp/ASIN`) y se pinta como un `<a>`
+  externo normal. **No** se crea ninguna ruta propia tipo `/ir/…` que redirija: cada una sería una
+  URL del sitio que responde 3xx y Search Console la contaría como «Página con redirección». Un
+  enlace saliente no crea URL nueva en este sitio, así que no afecta a la indexación. (2) El QR
+  se dibuja en el servidor (`components/CodigoQR.tsx`, librería `uqr`, sin dependencias) y apunta
+  directo a Amazon; solo se muestra en pantallas grandes, porque en un celular basta tocar el
+  botón. (3) Una serie nueva se avisa con **un solo correo** (`notificarNuevaSerie`), desde un
+  botón en `/admin/series`, nunca automáticamente.
+- **Consecuencia:** no hay medición de clics en el sitio (medirlos exigiría pasar por un redirector,
+  justo lo que se evita); las ventas se ven en el panel de Amazon. Al subir los capítulos de una
+  serie nueva hay que desmarcar el aviso automático de cada texto, o los suscriptores recibirían un
+  correo por capítulo y el tope diario de Resend se agotaría. Si el enlace lleva `tag=` (Amazon
+  Associates) se marca `rel="sponsored"` y se muestra una nota de afiliado.

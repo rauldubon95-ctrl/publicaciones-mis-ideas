@@ -12,12 +12,19 @@
 //  · Quien administra recibe UNA copia por aviso con el resultado (enviarCopiaAviso);
 //    si esa copia falla, el aviso a los suscriptores no se ve afectado.
 //
+// Una SERIE nueva se avisa con `notificarNuevaSerie`: UN solo correo para toda la serie,
+// no uno por capítulo (si se subieran 30 capítulos con el aviso automático, cada
+// suscriptor recibiría 30 correos y el tope diario de Resend se agotaría). Es siempre
+// una decisión del autor (botón en /admin/series), nunca automática, y se reserva una
+// fila en EmailEnvio con su serieId para no repetirla.
+//
 // Límite a tener presente: Resend (plan gratuito) permite 100 correos al día. Un
 // aviso a más suscriptores que ese tope dejaría fallidos; ver TOPE_DIARIO_RESEND.
 
 import { after } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { enviarCopiaAviso, enviarNuevaPublicacion } from "@/lib/resend";
+import { enviarCopiaAviso, enviarNuevaPublicacion, enviarNuevaSerie } from "@/lib/resend";
+import { UNIDAD_PLURAL, unidadValida } from "@/lib/series";
 
 /** Tope diario de correos del plan gratuito de Resend (referencia; confírmalo en tu cuenta). */
 export const TOPE_DIARIO_RESEND = 100;
@@ -43,6 +50,30 @@ export interface OpcionesNotificacion {
   /** true = reenviar aunque ya se haya avisado de este texto (botón manual). */
   forzar?: boolean;
   origen?: "automatico" | "manual";
+}
+
+interface Destinatario {
+  email: string;
+  nombre: string | null;
+  token: string;
+}
+
+/** Envía de a LOTE correos a la vez y cuenta cuántos salieron y cuántos fallaron. */
+async function enviarEnLotes(
+  destinatarios: Destinatario[],
+  enviarUno: (d: Destinatario) => Promise<boolean>
+): Promise<{ enviados: number; fallidos: number }> {
+  let enviados = 0;
+  let fallidos = 0;
+  for (let i = 0; i < destinatarios.length; i += LOTE) {
+    const lote = destinatarios.slice(i, i + LOTE);
+    const resultados = await Promise.allSettled(lote.map(enviarUno));
+    for (const r of resultados) {
+      if (r.status === "fulfilled" && r.value) enviados++;
+      else fallidos++;
+    }
+  }
+  return { enviados, fallidos };
 }
 
 export async function notificarNuevaPublicacion(
@@ -85,27 +116,9 @@ export async function notificarNuevaPublicacion(
   });
   if (suscriptores.length === 0) return vacio("sin_suscriptores");
 
-  let enviados = 0;
-  let fallidos = 0;
-  for (let i = 0; i < suscriptores.length; i += LOTE) {
-    const lote = suscriptores.slice(i, i + LOTE);
-    const resultados = await Promise.allSettled(
-      lote.map((s) =>
-        enviarNuevaPublicacion(
-          s.email,
-          s.token,
-          publicacion.titulo,
-          publicacion.resumen,
-          publicacion.slug,
-          s.nombre
-        )
-      )
-    );
-    for (const r of resultados) {
-      if (r.status === "fulfilled" && r.value) enviados++;
-      else fallidos++;
-    }
-  }
+  const { enviados, fallidos } = await enviarEnLotes(suscriptores, (s) =>
+    enviarNuevaPublicacion(s.email, s.token, publicacion.titulo, publicacion.resumen, publicacion.slug, s.nombre)
+  );
 
   await prisma.emailEnvio.update({
     where: { id: envio.id },
@@ -121,6 +134,95 @@ export async function notificarNuevaPublicacion(
     fallidos,
     total: suscriptores.length,
     origen,
+  }).catch(() => false);
+
+  return { estado: "enviado", enviados, fallidos, total: suscriptores.length };
+}
+
+/**
+ * Avisa a los suscriptores ACTIVOS de una serie nueva (un solo correo por persona).
+ * Solo se avisa de series visibles y con al menos un texto publicado. Sin `forzar`,
+ * una serie se avisa UNA sola vez; el botón «Reenviar aviso» del panel pasa `forzar`.
+ */
+export async function notificarNuevaSerie(
+  serieId: string,
+  { forzar = false, origen = "manual" }: OpcionesNotificacion = {}
+): Promise<ResultadoNotificacion> {
+  const vacio = (estado: EstadoNotificacion): ResultadoNotificacion => ({
+    estado,
+    enviados: 0,
+    fallidos: 0,
+    total: 0,
+  });
+
+  const serie = await prisma.serie.findUnique({
+    where: { id: serieId },
+    select: {
+      id: true,
+      slug: true,
+      titulo: true,
+      descripcion: true,
+      unidad: true,
+      visible: true,
+      amazonUrl: true,
+      _count: { select: { capitulos: { where: { publicado: true } } } },
+    },
+  });
+  if (!serie) return vacio("no_encontrada");
+  const cantidad = serie._count.capitulos;
+  if (!serie.visible || cantidad === 0) return vacio("no_publicada");
+
+  if (!forzar) {
+    const previo = await prisma.emailEnvio.findFirst({
+      where: { serieId: serie.id },
+      select: { id: true },
+    });
+    if (previo) return vacio("ya_enviado");
+  }
+
+  // Se reserva la fila ANTES de enviar (mismo motivo que en notificarNuevaPublicacion).
+  const envio = await prisma.emailEnvio.create({
+    data: { asunto: `Nueva serie: ${serie.titulo}`, serieId: serie.id, origen },
+    select: { id: true },
+  });
+
+  const suscriptores = await prisma.subscription.findMany({
+    where: { status: "ACTIVE" },
+    select: { email: true, nombre: true, token: true },
+  });
+  if (suscriptores.length === 0) {
+    // Nadie recibió nada: se libera la reserva para poder avisar cuando haya suscriptores.
+    await prisma.emailEnvio.delete({ where: { id: envio.id } }).catch(() => {});
+    return vacio("sin_suscriptores");
+  }
+
+  const unidad = unidadValida(serie.unidad) ? serie.unidad : "Artículo";
+  const paraCorreo = {
+    titulo: serie.titulo,
+    descripcion: serie.descripcion,
+    slug: serie.slug,
+    cantidad,
+    unidadPlural: UNIDAD_PLURAL[unidad],
+    amazonUrl: serie.amazonUrl,
+  };
+  const { enviados, fallidos } = await enviarEnLotes(suscriptores, (s) =>
+    enviarNuevaSerie(s.email, s.token, paraCorreo, s.nombre)
+  );
+
+  await prisma.emailEnvio.update({
+    where: { id: envio.id },
+    data: { totalEnviados: enviados, totalFallidos: fallidos },
+  });
+
+  await enviarCopiaAviso({
+    titulo: serie.titulo,
+    resumen: serie.descripcion,
+    slug: serie.slug,
+    enviados,
+    fallidos,
+    total: suscriptores.length,
+    origen,
+    tipo: "serie",
   }).catch(() => false);
 
   return { estado: "enviado", enviados, fallidos, total: suscriptores.length };
