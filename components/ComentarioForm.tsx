@@ -47,7 +47,7 @@ export default function ComentarioForm({
     <form onSubmit={handleSubmit} aria-labelledby={`${uid}-titulo`} className="space-y-3">
       <h3 id={`${uid}-titulo`} className="font-semibold text-zinc-800 text-sm">Dejar un comentario</h3>
       {/* Etiquetas visibles: el placeholder desaparece al escribir y no sirve como nombre del campo. */}
-      <label htmlFor={`${uid}-nombre`} className="block text-xs font-medium text-zinc-600 -mb-2">
+      <label htmlFor={`${uid}-nombre`} className="block text-xs font-medium text-zinc-600 mb-1">
         Tu nombre
       </label>
       <input
@@ -62,7 +62,7 @@ export default function ComentarioForm({
         required
         className="input"
       />
-      <label htmlFor={`${uid}-contenido`} className="block text-xs font-medium text-zinc-600 -mb-2">
+      <label htmlFor={`${uid}-contenido`} className="block text-xs font-medium text-zinc-600 mb-1">
         Comentario
       </label>
       <textarea
