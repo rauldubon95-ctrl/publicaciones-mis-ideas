@@ -9,6 +9,8 @@ export default function TarjetaAutor() {
     orcid:        "ORCID",
     scholar:      "Scholar",
     linkedin:     "LinkedIn",
+    facebook:     "Facebook",
+    youtube:      "YouTube",
     researchgate: "ResearchGate",
     cv:           "CV ↓",
   };

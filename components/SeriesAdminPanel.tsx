@@ -23,6 +23,8 @@ function firma(s: SerieAdmin): string {
     s.descripcion,
     s.unidad,
     s.visible,
+    s.amazonUrl ?? "",
+    s.avisada,
     s.capitulos.map((c) => `${c.id}:${c.etiqueta ?? ""}:${c.seccion ?? ""}`).join("|"),
   ].join("§");
 }
@@ -81,6 +83,46 @@ export default function SeriesAdminPanel({ inicial }: { inicial: Datos }) {
     }
     setOcupado(false);
     return r.ok;
+  }
+
+  /** Avisa a los suscriptores de una serie. El mensaje usa los números que devuelve el servidor. */
+  async function avisarSerie(serie: SerieAdmin, forzar: boolean): Promise<void> {
+    setOcupado(true);
+    setAviso(null);
+    try {
+      const res = await fetch(`/api/admin/series/${serie.id}/avisar`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ forzar }),
+      });
+      if (res.status === 401) {
+        router.replace("/admin/login");
+        return;
+      }
+      const d = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        estado?: string;
+        enviados?: number;
+        fallidos?: number;
+        total?: number;
+      };
+      if (!res.ok) {
+        setAviso({ tipo: "error", texto: d.error ?? "No se pudo enviar el aviso." });
+      } else if (d.estado === "ya_enviado") {
+        setAviso({ tipo: "ok", texto: `De «${serie.titulo}» ya se avisó antes; no se envió nada. Usa «Reenviar aviso» si quieres repetirlo.` });
+      } else if (d.estado === "sin_suscriptores") {
+        setAviso({ tipo: "ok", texto: "Todavía no hay suscriptores confirmados: no se envió nada. Podrás avisar cuando los haya." });
+      } else if ((d.fallidos ?? 0) > 0) {
+        setAviso({ tipo: "error", texto: `Aviso de «${serie.titulo}»: ${d.enviados} de ${d.total} enviados y ${d.fallidos} fallidos. Revisa el tope diario de Resend.` });
+      } else {
+        setAviso({ tipo: "ok", texto: `Aviso de «${serie.titulo}» enviado a ${d.enviados} suscriptor${d.enviados === 1 ? "" : "es"}. Te llegó una copia.` });
+      }
+      await recargar();
+    } catch {
+      setAviso({ tipo: "error", texto: "Error de conexión: no sé si el aviso salió. Revisa tu correo antes de reintentar." });
+    } finally {
+      setOcupado(false);
+    }
   }
 
   async function crear(e: React.FormEvent) {
@@ -224,6 +266,7 @@ export default function SeriesAdminPanel({ inicial }: { inicial: Datos }) {
                     onGuardarDatos={(datos) =>
                       ejecutar(() => api(`/api/admin/series/${s.id}`, "PUT", datos), "Datos de la serie guardados.")
                     }
+                    onAvisar={(forzar) => avisarSerie(s, forzar)}
                     onGuardarCapitulos={(lista) =>
                       ejecutar(
                         () => api(`/api/admin/series/${s.id}/capitulos`, "PUT", { capitulos: lista }),
@@ -394,16 +437,22 @@ interface PropsTarjeta {
   sinSerie: ArticuloSinSerie[];
   ocupado: boolean;
   onMover: (dir: -1 | 1) => void;
-  onGuardarDatos: (datos: { titulo?: string; descripcion?: string; unidad?: Unidad; visible?: boolean }) => Promise<boolean>;
+  onGuardarDatos: (datos: { titulo?: string; descripcion?: string; unidad?: Unidad; visible?: boolean; amazonUrl?: string }) => Promise<boolean>;
+  onAvisar: (forzar: boolean) => void;
   onGuardarCapitulos: (lista: { id: string; etiqueta: string | null; seccion: string | null }[]) => Promise<boolean>;
   onEliminar: () => void;
 }
 
-function TarjetaSerie({ serie, indice, total, sinSerie, ocupado, onMover, onGuardarDatos, onGuardarCapitulos, onEliminar }: PropsTarjeta) {
+function TarjetaSerie({ serie, indice, total, sinSerie, ocupado, onMover, onGuardarDatos, onAvisar, onGuardarCapitulos, onEliminar }: PropsTarjeta) {
   const uid = useId();
   const [caps, setCaps] = useState<CapituloAdmin[]>(serie.capitulos);
   const [editando, setEditando] = useState(false);
-  const [datos, setDatos] = useState({ titulo: serie.titulo, descripcion: serie.descripcion, unidad: serie.unidad as Unidad });
+  const [datos, setDatos] = useState({
+    titulo: serie.titulo,
+    descripcion: serie.descripcion,
+    unidad: serie.unidad as Unidad,
+    amazonUrl: serie.amazonUrl ?? "",
+  });
   const [sumar, setSumar] = useState("");
 
   const sucio =
@@ -443,6 +492,8 @@ function TarjetaSerie({ serie, indice, total, sinSerie, ocupado, onMover, onGuar
           <p className="mt-0.5 text-xs text-zinc-500">
             {serie.capitulos.length} {serie.capitulos.length === 1 ? "texto" : "textos"} · {publicados} publicados · unidad: {serie.unidad}
             {!serie.visible && <span className="ml-2 rounded-sm bg-zinc-100 px-1.5 py-0.5 font-medium text-zinc-700">Oculta al público</span>}
+            {serie.amazonUrl && <span className="ml-2 rounded-sm bg-amber-50 px-1.5 py-0.5 font-medium text-amber-800">Con enlace a Amazon</span>}
+            {serie.avisada && <span className="ml-2 rounded-sm bg-emerald-50 px-1.5 py-0.5 font-medium text-emerald-800">Aviso enviado</span>}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
@@ -464,6 +515,21 @@ function TarjetaSerie({ serie, indice, total, sinSerie, ocupado, onMover, onGuar
               Ver en el sitio
             </Link>
           )}
+          {serie.visible && publicados > 0 && (
+            <button
+              type="button"
+              disabled={ocupado}
+              className={botonMini}
+              onClick={() => {
+                const msg = serie.avisada
+                  ? `Ya avisaste de «${serie.titulo}».\n\n¿Reenviar el aviso otra vez a TODOS tus suscriptores?`
+                  : `¿Avisar ahora de la serie «${serie.titulo}» a tus suscriptores?\n\nSale UN solo correo para toda la serie (${publicados} ${publicados === 1 ? "texto publicado" : "textos publicados"}), no uno por capítulo. Te llegará una copia.`;
+                if (confirm(msg)) onAvisar(serie.avisada);
+              }}
+            >
+              {serie.avisada ? "Reenviar aviso" : "Avisar a suscriptores"}
+            </button>
+          )}
           <button type="button" disabled={ocupado} onClick={onEliminar} className={`${botonMini} text-red-700 border-red-200 hover:bg-red-50`}>
             Eliminar serie
           </button>
@@ -479,6 +545,7 @@ function TarjetaSerie({ serie, indice, total, sinSerie, ocupado, onMover, onGuar
               titulo: datos.titulo.trim(),
               descripcion: datos.descripcion.trim(),
               unidad: datos.unidad,
+              amazonUrl: datos.amazonUrl.trim(),
             });
             if (ok) setEditando(false);
           }}
@@ -499,6 +566,24 @@ function TarjetaSerie({ serie, indice, total, sinSerie, ocupado, onMover, onGuar
           <div className="sm:col-span-2">
             <label htmlFor={`${uid}-d`} className={labelClass}>Descripción</label>
             <textarea id={`${uid}-d`} rows={3} maxLength={800} value={datos.descripcion} onChange={(e) => setDatos({ ...datos, descripcion: e.target.value })} className="input" />
+          </div>
+          <div className="sm:col-span-2">
+            <label htmlFor={`${uid}-a`} className={labelClass}>Enlace del libro en Amazon (opcional)</label>
+            <input
+              id={`${uid}-a`}
+              type="text"
+              inputMode="url"
+              maxLength={300}
+              placeholder="https://www.amazon.com/dp/XXXXXXXXXX"
+              value={datos.amazonUrl}
+              onChange={(e) => setDatos({ ...datos, amazonUrl: e.target.value })}
+              className="input"
+            />
+            <p className="mt-1 text-xs text-zinc-500">
+              Pega la dirección de la ficha del libro. Solo se aceptan enlaces de Amazon, y se guardan en forma corta
+              (…/dp/CÓDIGO). Aparece como botón y código QR en la página de la serie. Déjalo vacío para quitarlo.
+              Es un enlace directo: no pasa por ninguna ruta de este sitio, así que no genera redirecciones.
+            </p>
           </div>
           <div className="sm:col-span-2">
             <button type="submit" disabled={ocupado || !datos.titulo.trim()} className="btn-primary px-6 disabled:opacity-50">Guardar datos</button>

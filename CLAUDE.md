@@ -186,6 +186,9 @@ fallo del código.
     quién se escribió. Quien administra recibe **una** copia por aviso con el resultado
     (`COPIA_AVISOS_EMAIL`, o `ADMIN_EMAIL` si falta). Resend (plan gratuito) tiene tope diario (`TOPE_DIARIO_RESEND`) y aquí no mide
     aperturas. Cualquier ruta nueva que publique textos debe pasar por este módulo, no enviar por su cuenta.
+    Una **serie nueva** se avisa con `notificarNuevaSerie` (un solo correo por persona, botón en
+    `/admin/series`, reservado en `EmailEnvio.serieId`): al subir sus capítulos, desmarca el aviso de cada
+    texto para no mandar un correo por capítulo.
 35. **Variable de entorno nueva → entrada en `lib/configEstado.ts`** (con `etiqueta`, `paraQue`, `siFalta`);
     **modelo nuevo → entrada en `lib/tablasInfo.ts`** y en [`docs/modelo-de-datos.md`](docs/modelo-de-datos.md).
     `/admin/configuracion` («Estado del sitio») marca lo que falte. Todo dato con plazo de conservación entra
@@ -194,6 +197,15 @@ fallo del código.
     funciones), no por visitas; ese dato solo está en su cuenta. No reintroduzcas porcentajes ni precios
     fijos de planes ajenos: cambian y se quedan desactualizados. Revisión mensual:
     [`docs/operacion/revision-mensual.md`](docs/operacion/revision-mensual.md).
+
+### Enlaces externos y libros
+37. **Los enlaces de compra y los perfiles sociales son `<a href>` directos, nunca una ruta propia que
+    redirija** (`/ir/…`, `/go/…`): Search Console cuenta cada URL propia que responde 3xx como «Página con
+    redirección». El enlace del libro vive en `Serie.amazonUrl` y se valida con `lib/enlaceLibro.ts` (solo
+    Amazon, forma `/dp/ASIN`); si lleva `tag=` (afiliado) va con `rel="sponsored"` y nota visible. Los
+    perfiles del autor (LinkedIn, Facebook, YouTube) están en `lib/autor.ts`, de donde salen el pie de
+    página, la tarjeta del autor y el `sameAs` de los datos estructurados. El QR se dibuja en servidor con
+    `components/CodigoQR.tsx` (`uqr`); no uses servicios externos de QR.
 
 ## 6. Comandos
 

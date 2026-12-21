@@ -46,6 +46,11 @@ export interface Serie {
   descripcion: string;
   /** "Capítulo" para libros, "Parte" o "Artículo" para series de artículos. */
   unidad: UnidadSerie;
+  /**
+   * Enlace directo (ya validado) a la ficha del libro completo en Amazon, o null.
+   * Se muestra en la página de la serie y en sus capítulos; nunca se redirige.
+   */
+  amazonUrl: string | null;
   /** Solo capítulos PUBLICADOS, en el orden que definió el autor. */
   capitulos: CapituloSerie[];
 }
@@ -70,6 +75,7 @@ export const obtenerSeries = cache(async (): Promise<Serie[]> => {
         titulo: true,
         descripcion: true,
         unidad: true,
+        amazonUrl: true,
         capitulos: {
           where: { publicado: true },
           orderBy: [{ serieOrden: "asc" }, { creadoAt: "asc" }],
@@ -90,6 +96,7 @@ export const obtenerSeries = cache(async (): Promise<Serie[]> => {
         titulo: f.titulo,
         descripcion: f.descripcion,
         unidad: unidadValida(f.unidad) ? f.unidad : ("Artículo" as const),
+        amazonUrl: f.amazonUrl,
         capitulos: f.capitulos.map((c) => ({
           slug: c.slug,
           titulo: c.titulo,

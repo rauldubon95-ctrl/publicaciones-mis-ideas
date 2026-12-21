@@ -26,7 +26,7 @@ Mapa de mantenimiento de la base de datos. La **fuente de verdad del modelo** es
 | Tabla | Qué guarda | Archivos que la usan |
 |---|---|---|
 | `Publicacion` | Tus artículos y capítulos: título, texto, resumen y precio si son de pago. | `app/admin/editar/[id]/page.tsx`, `app/api/admin/metricas/route.ts`, `app/api/admin/publicaciones/[id]/route.ts`, `app/api/admin/publicaciones/route.ts` (+16) |
-| `Serie` | Series de lectura (libros por capítulos). Un texto pertenece a una serie o a ninguna. | `lib/series.ts`, `lib/seriesAdmin.ts` |
+| `Serie` | Series de lectura (libros por capítulos). Un texto pertenece a una serie o a ninguna. Puede llevar el enlace directo al libro completo en Amazon (`amazonUrl`). | `lib/series.ts`, `lib/seriesAdmin.ts`, `lib/enlaceLibro.ts`, `app/series/[slug]/page.tsx` |
 | `Categoria` | Categorías para clasificar los textos. | `app/admin/editar/[id]/page.tsx`, `app/admin/nueva/page.tsx`, `app/categorias/[slug]/page.tsx`, `app/page.tsx` (+3) |
 | `Etiqueta` | Etiquetas (palabras clave) de los textos. | `app/api/admin/publicaciones/[id]/route.ts`, `app/api/publicaciones/route.ts` |
 | `PublicacionEtiqueta` | Une cada texto con sus etiquetas. | `app/api/admin/publicaciones/[id]/route.ts` |
@@ -91,7 +91,7 @@ Mapa de mantenimiento de la base de datos. La **fuente de verdad del modelo** es
 | Tabla | Qué guarda | Archivos que la usan |
 |---|---|---|
 | `Subscription` | Lista de suscriptores: correo, nombre opcional y estado (pendiente, activo o dado de baja). | `app/api/admin/resumen/route.ts`, `app/api/admin/suscriptores/route.ts`, `app/api/subscribe/confirm/route.ts`, `app/api/subscribe/route.ts` (+3) |
-| `EmailEnvio` | Registro de cada aviso enviado: cuántos salieron y cuántos fallaron (no guarda a quién). | `app/admin/editar/[id]/page.tsx`, `app/api/admin/resumen/route.ts`, `app/api/admin/suscriptores/route.ts`, `lib/notificaciones.ts` |
+| `EmailEnvio` | Registro de cada aviso enviado —de un texto o de una serie completa (`serieId`)—: cuántos salieron y cuántos fallaron (no guarda a quién). | `app/admin/editar/[id]/page.tsx`, `app/api/admin/resumen/route.ts`, `app/api/admin/suscriptores/route.ts`, `app/api/admin/series/[id]/avisar/route.ts`, `lib/notificaciones.ts` |
 
 ## Tablas con poco o ningún uso (a vigilar, no a borrar)
 

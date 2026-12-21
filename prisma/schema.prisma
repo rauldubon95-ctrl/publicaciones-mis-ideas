@@ -67,6 +67,9 @@ model Serie {
   visible       Boolean  @default(true)
   // Posición de la serie en /series y en la portada (la portada muestra las 3 primeras).
   orden         Int      @default(0)
+  // Enlace DIRECTO a la ficha del libro completo en Amazon (opcional). Se valida y
+  // normaliza en lib/enlaceLibro.ts. Nunca pasa por una ruta propia que redirija.
+  amazonUrl     String?
   creadoAt      DateTime @default(now())
   actualizadoAt DateTime @updatedAt
 
@@ -421,6 +424,9 @@ model EmailEnvio {
   publicacion   Publicacion? @relation(fields: [publicacionId], references: [id], onDelete: SetNull)
   totalEnviados Int          @default(0)
   totalFallidos Int          @default(0)
+  // Aviso de una SERIE completa (lib/notificaciones.ts → notificarNuevaSerie). Sin relación:
+  // es solo la llave para no avisar dos veces de la misma serie, aunque luego se borre.
+  serieId       String?
   // "automatico" = al publicar | "manual" = botón del editor
   origen        String       @default("manual")
   // Reservado: Resend no mide aperturas en este dominio (tracking desactivado).
@@ -428,6 +434,7 @@ model EmailEnvio {
   creadoAt      DateTime     @default(now())
 
   @@index([publicacionId])
+  @@index([serieId])
   @@index([creadoAt])
 }
 

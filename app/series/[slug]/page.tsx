@@ -5,6 +5,8 @@ import { serieDeSlug, rotuloCapitulo, UNIDAD_PLURAL } from "@/lib/series";
 import { formatoMinutos, minutosPorSlug } from "@/lib/lectura";
 import { breadcrumbJsonLd, canonicalUrl } from "@/lib/seo";
 import JsonLd from "@/components/JsonLd";
+import CodigoQR from "@/components/CodigoQR";
+import { esEnlaceDeAfiliado, relEnlaceCompra } from "@/lib/enlaceLibro";
 
 export const dynamic = "force-dynamic";
 
@@ -73,6 +75,20 @@ export default async function SeriePage({ params }: Props) {
               {serie.titulo}
             </h1>
             <p className="mt-5 text-xl leading-relaxed text-zinc-700 font-serif text-pretty">{serie.descripcion}</p>
+            {serie.amazonUrl && (
+              <p className="mt-5 text-base text-zinc-700">
+                ¿Prefieres tenerlo completo?{" "}
+                <a
+                  href={serie.amazonUrl}
+                  target="_blank"
+                  rel={relEnlaceCompra(serie.amazonUrl)}
+                  className="font-medium text-zinc-900 underline decoration-zinc-400 underline-offset-4 hover:decoration-zinc-900"
+                >
+                  El libro está disponible en Amazon
+                  <span className="visually-hidden"> (se abre en una pestaña nueva)</span>
+                </a>
+              </p>
+            )}
           </header>
 
           <ol className="border-t border-zinc-300">
@@ -124,6 +140,37 @@ export default async function SeriePage({ params }: Props) {
             >
               Empezar a leer
             </Link>
+
+            {serie.amazonUrl && (
+              <div className="mt-6 border-t border-zinc-200 pt-6">
+                <p className="text-sm text-zinc-600">El libro completo</p>
+                <a
+                  href={serie.amazonUrl}
+                  target="_blank"
+                  rel={relEnlaceCompra(serie.amazonUrl)}
+                  className="mt-3 flex w-full items-center justify-center rounded-full border border-zinc-900 px-5 py-2.5 text-sm font-medium text-zinc-900 hover:bg-zinc-50 transition-colors"
+                >
+                  Ver en Amazon
+                  <span className="visually-hidden"> (se abre en una pestaña nueva)</span>
+                </a>
+                {esEnlaceDeAfiliado(serie.amazonUrl) && (
+                  <p className="mt-3 text-xs leading-relaxed text-zinc-500">
+                    Enlace de afiliado: si compras desde aquí, Amazon me paga una pequeña comisión y a ti no te
+                    cuesta nada más.
+                  </p>
+                )}
+                {/* Solo en pantallas grandes: en el celular basta con tocar el botón. */}
+                <div className="mt-5 hidden lg:block">
+                  <CodigoQR
+                    valor={serie.amazonUrl}
+                    descripcion={`Código QR que abre «${serie.titulo}» en Amazon`}
+                    tamano={132}
+                    className="mx-auto rounded-sm border border-zinc-200"
+                  />
+                  <p className="mt-2 text-center text-xs text-zinc-500">Escanéalo con tu celular</p>
+                </div>
+              </div>
+            )}
           </div>
         </aside>
       </div>

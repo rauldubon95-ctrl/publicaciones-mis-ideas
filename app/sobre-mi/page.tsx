@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import JsonLd from "@/components/JsonLd";
-import { LIBROS_AUTOR } from "@/lib/autor";
+import { LIBROS_AUTOR, TRILOGIA_TITULO, perfilesSameAs } from "@/lib/autor";
+import { relEnlaceCompra } from "@/lib/enlaceLibro";
 import { BASE_URL, breadcrumbJsonLd, canonicalUrl, SITE_NAME } from "@/lib/seo";
 
 const DESCRIPCION =
@@ -191,6 +192,7 @@ export default function SobreMiPage() {
       "@type": "CollegeOrUniversity",
       name: "Universidad de El Salvador",
     },
+    sameAs: perfilesSameAs(),
     mainEntityOfPage: canonicalUrl("/sobre-mi"),
     ...(BASE_URL ? { "@id": `${BASE_URL}/#persona` } : {}),
   };
@@ -300,7 +302,7 @@ export default function SobreMiPage() {
       {/* Libros publicados */}
       <section className="mb-14">
         <h2 className="text-2xl font-serif font-semibold text-zinc-900 mb-2">Libros publicados</h2>
-        <p className="text-sm text-zinc-500 mb-6">Trilogía disponible en Amazon.</p>
+        <p className="text-sm text-zinc-500 mb-6">Trilogía «{TRILOGIA_TITULO}», disponible en Amazon.</p>
         <div className="space-y-4">
           {LIBROS_AUTOR.map((libro) => (
             <div
@@ -316,6 +318,15 @@ export default function SobreMiPage() {
               {libro.subtitulo && (
                 <p className="text-sm text-zinc-600 leading-relaxed mt-1">{libro.subtitulo}</p>
               )}
+              <a
+                href={libro.amazonUrl}
+                target="_blank"
+                rel={relEnlaceCompra(libro.amazonUrl)}
+                className="mt-3 inline-block text-sm font-medium text-zinc-900 underline decoration-zinc-400 underline-offset-4 hover:decoration-zinc-900"
+              >
+                Ver en Amazon
+                <span className="visually-hidden"> {libro.volumen}: {libro.titulo} (se abre en una pestaña nueva)</span>
+              </a>
             </div>
           ))}
         </div>
