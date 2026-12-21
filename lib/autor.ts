@@ -40,15 +40,15 @@ export function perfilesSameAs(): string[] {
 }
 
 // Trilogía «El sujeto y la transformación» (José Raúl Dubón Huezo). Enlaces directos a
-// Amazon en su forma canónica (lib/enlaceLibro.ts). El Vol. I es de Amazon Japón
-// (.co.jp) y los otros dos de amazon.com, tal como los entregó el autor. Dentro de cada
-// serie el enlace vive en `Serie.amazonUrl`, editable en /admin/series.
+// Amazon en su forma canónica (lib/enlaceLibro.ts), sin parámetros de seguimiento. Los
+// tres son de amazon.com. Dentro de cada serie el enlace vive en `Serie.amazonUrl`,
+// editable en /admin/series.
 export const TRILOGIA_TITULO = "El sujeto y la transformación";
 
 export const LIBROS_AUTOR = [
   {
     volumen: "Volumen I",
-    amazonUrl: "https://www.amazon.co.jp/dp/B0H4CS1FFK",
+    amazonUrl: "https://www.amazon.com/dp/B0H4CS1FFK",
     titulo: "El sujeto histórico del siglo XXI",
     subtitulo:
       "Clase, colonialidad y territorio en América Latina. Más allá del debate europeo: hacia una teoría decolonial-materialista de la transformación social.",
