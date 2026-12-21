@@ -13,9 +13,10 @@ import { prisma } from "@/lib/prisma";
 import { toSlug } from "@/lib/utils";
 import { UNIDADES, unidadValida, type UnidadSerie } from "@/lib/series";
 import { ErrorEnlaceLibro, normalizarEnlaceAmazon } from "@/lib/enlaceLibro";
+import { LIMITES_IMPORTACION } from "@/lib/importarSerie";
 
 export class ErrorSeries extends Error {
-  constructor(message: string, public status: number = 400) {
+  constructor(message: string, public status: number = 400, public detalle?: unknown) {
     super(message);
   }
 }
@@ -400,4 +401,184 @@ async function colocarEnSerie(
       }),
     ),
   );
+}
+
+// ── Importar una serie entera (desde /admin/series/importar) ─────────────
+
+export interface CapituloImportado {
+  titulo: string;
+  slug: string;
+  resumen: string;
+  contenido: string;
+  etiqueta: string | null;
+  seccion: string | null;
+}
+
+export interface DatosImportacion {
+  serie: { id: string } | { nueva: DatosSerie & { amazonUrl?: string | null } };
+  categoriaId: string | null;
+  capitulos: CapituloImportado[];
+}
+
+function cadena(v: unknown, max: number, campo: string, n: number): string {
+  if (typeof v !== "string" || !v.trim()) throw new ErrorSeries(`Al texto ${n} le falta ${campo}.`);
+  if (v.length > max) throw new ErrorSeries(`El ${campo} del texto ${n} es demasiado largo (máximo ${max.toLocaleString("es")} caracteres).`);
+  return v;
+}
+
+/** Valida el cuerpo de la importación. Lanza ErrorSeries con un mensaje claro. */
+export function parsearImportacion(raw: unknown): DatosImportacion {
+  if (!raw || typeof raw !== "object") throw new ErrorSeries("Cuerpo inválido.");
+  const r = raw as Record<string, unknown>;
+
+  let serie: DatosImportacion["serie"];
+  const s = r.serie as Record<string, unknown> | undefined;
+  if (s && typeof s === "object" && typeof s.id === "string" && s.id) {
+    serie = { id: s.id };
+  } else if (s && typeof s === "object" && s.nueva && typeof s.nueva === "object") {
+    const datos = parsearDatosSerie(s.nueva);
+    serie = { nueva: { titulo: datos.titulo!, descripcion: datos.descripcion, unidad: datos.unidad!, amazonUrl: datos.amazonUrl ?? null } };
+  } else {
+    throw new ErrorSeries("Falta elegir la serie o crear una nueva.");
+  }
+
+  if (!Array.isArray(r.capitulos) || r.capitulos.length === 0) throw new ErrorSeries("No hay textos que importar.");
+  if (r.capitulos.length > LIMITES_IMPORTACION.capitulos) {
+    throw new ErrorSeries(`Máximo ${LIMITES_IMPORTACION.capitulos} textos por importación.`);
+  }
+
+  const capitulos: CapituloImportado[] = r.capitulos.map((x, i) => {
+    if (!x || typeof x !== "object") throw new ErrorSeries(`El texto ${i + 1} es inválido.`);
+    const c = x as Record<string, unknown>;
+    const n = i + 1;
+    const titulo = cadena(c.titulo, LIMITES_IMPORTACION.titulo, "título", n).trim();
+    const slug = toSlug(typeof c.slug === "string" && c.slug.trim() ? c.slug : titulo);
+    if (!slug) throw new ErrorSeries(`El texto ${n} necesita una dirección (slug) válida.`);
+    if (slug.length > LIMITES_IMPORTACION.slug) throw new ErrorSeries(`La dirección del texto ${n} es demasiado larga.`);
+    return {
+      titulo,
+      slug,
+      resumen: cadena(c.resumen, LIMITES_IMPORTACION.resumen, "resumen", n).trim(),
+      contenido: cadena(c.contenido, LIMITES_IMPORTACION.contenido, "contenido", n),
+      etiqueta: texto(c.etiqueta, LIMITES_IMPORTACION.etiqueta),
+      seccion: texto(c.seccion, LIMITES_IMPORTACION.seccion),
+    };
+  });
+
+  const categoriaId = typeof r.categoriaId === "string" && r.categoriaId ? r.categoriaId : null;
+  return { serie, categoriaId, capitulos };
+}
+
+export interface ResultadoImportacion {
+  serieId: string;
+  serieSlug: string;
+  creados: { id: string; slug: string; titulo: string }[];
+}
+
+/**
+ * Crea los textos COMO BORRADORES dentro de la serie (nueva o existente). No publica,
+ * no avisa a los suscriptores y no toca el asistente: publicar es un paso aparte
+ * (publicarBorradores) para que el autor revise antes. Si algo falla, no queda nada
+ * a medias: se deshace la serie recién creada.
+ */
+export async function importarCapitulos(datos: DatosImportacion): Promise<ResultadoImportacion> {
+  const slugs = datos.capitulos.map((c) => c.slug);
+  const repetidos = slugs.filter((s, i) => slugs.indexOf(s) !== i);
+  if (repetidos.length) {
+    throw new ErrorSeries(`Hay direcciones repetidas en la lista: ${[...new Set(repetidos)].join(", ")}.`, 409, { conflictos: [...new Set(repetidos)] });
+  }
+  const ocupados = await prisma.publicacion.findMany({ where: { slug: { in: slugs } }, select: { slug: true } });
+  if (ocupados.length) {
+    const lista = ocupados.map((o) => o.slug);
+    throw new ErrorSeries(`Ya existen textos con estas direcciones: ${lista.join(", ")}. Cámbialas en la vista previa.`, 409, { conflictos: lista });
+  }
+  if (datos.categoriaId) {
+    const cat = await prisma.categoria.findUnique({ where: { id: datos.categoriaId }, select: { id: true } });
+    if (!cat) throw new ErrorSeries("La categoría elegida ya no existe.", 404);
+  }
+
+  let serieId: string;
+  let serieSlug: string;
+  let primerOrden = 0;
+  let creadaAhora = false;
+  if ("id" in datos.serie) {
+    const existente = await prisma.serie.findUnique({ where: { id: datos.serie.id }, select: { id: true, slug: true } });
+    if (!existente) throw new ErrorSeries("La serie elegida ya no existe.", 404);
+    serieId = existente.id;
+    serieSlug = existente.slug;
+    const ultimo = await prisma.publicacion.aggregate({ where: { serieId }, _max: { serieOrden: true } });
+    primerOrden = (ultimo._max.serieOrden ?? -1) + 1;
+  } else {
+    const n = datos.serie.nueva;
+    const creada = await crearSerie({ titulo: n.titulo, descripcion: n.descripcion, unidad: n.unidad });
+    serieId = creada.id;
+    serieSlug = creada.slug;
+    creadaAhora = true;
+    if (n.amazonUrl) await prisma.serie.update({ where: { id: serieId }, data: { amazonUrl: n.amazonUrl } });
+  }
+
+  try {
+    const creados = await prisma.$transaction(
+      datos.capitulos.map((c, i) =>
+        prisma.publicacion.create({
+          data: {
+            titulo: c.titulo,
+            slug: c.slug,
+            resumen: c.resumen,
+            contenido: c.contenido,
+            publicado: false,
+            publicadoAt: null,
+            esPremium: false,
+            categoriaId: datos.categoriaId,
+            serieId,
+            serieOrden: primerOrden + i,
+            serieEtiqueta: c.etiqueta,
+            serieSeccion: c.seccion,
+          },
+          select: { id: true, slug: true, titulo: true },
+        })
+      )
+    );
+    return { serieId, serieSlug, creados };
+  } catch (err) {
+    if (creadaAhora) await prisma.serie.delete({ where: { id: serieId } }).catch(() => {});
+    throw err;
+  }
+}
+
+export interface BorradorPublicado {
+  slug: string;
+  titulo: string;
+  resumen: string;
+  contenido: string;
+  esPremium: boolean;
+}
+
+/**
+ * Publica TODOS los borradores de una serie de una vez, SIN avisar a los suscriptores
+ * (el aviso de la serie es un paso aparte: notificarNuevaSerie). Las fechas de
+ * publicación van separadas por un segundo, en orden inverso, para que en las listas
+ * por fecha el primer capítulo salga arriba. El llamador sincroniza el asistente.
+ */
+export async function publicarBorradores(serieId: string): Promise<BorradorPublicado[]> {
+  const serie = await prisma.serie.findUnique({ where: { id: serieId }, select: { id: true } });
+  if (!serie) throw new ErrorSeries("La serie no existe.", 404);
+
+  const borradores = await prisma.publicacion.findMany({
+    where: { serieId, publicado: false },
+    orderBy: [{ serieOrden: "asc" }, { creadoAt: "asc" }],
+    select: { id: true, slug: true, titulo: true, resumen: true, contenido: true, esPremium: true },
+  });
+  if (borradores.length === 0) return [];
+
+  const base = Date.now();
+  await prisma.$transaction(
+    borradores.map((b, i) =>
+      prisma.publicacion.update({
+        where: { id: b.id },
+        data: { publicado: true, publicadoAt: new Date(base - i * 1000) },
+      })
+    )
+  );
+  return borradores.map(({ slug, titulo, resumen, contenido, esPremium }) => ({ slug, titulo, resumen, contenido, esPremium }));
 }

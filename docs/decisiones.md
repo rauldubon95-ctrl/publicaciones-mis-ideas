@@ -222,3 +222,22 @@ las más instructivas.
   serie nueva hay que desmarcar el aviso automático de cada texto, o los suscriptores recibirían un
   correo por capítulo y el tope diario de Resend se agotaría. Si el enlace lleva `tag=` (Amazon
   Associates) se marca `rel="sponsored"` y se muestra una nota de afiliado.
+
+### 25. Las series largas se importan de una vez, como borradores, y se publican y avisan por separado
+- **Contexto:** el importador de Word era de un solo artículo: sacaba el título del *nombre del
+  archivo*, dejaba las notas al pie como enlaces `#footnote-N` a destinos que no existen, y se caía
+  con un Word cuyas llamadas a nota venían dañadas (`w:id="[object Object]"`, un fallo de la
+  herramienta que lo generó). Cargar un libro de 13 capítulos así exigía 13 pasos manuales y,
+  publicando desde el editor con el aviso marcado, 13 correos por suscriptor.
+- **Decisión:** `lib/docxAMarkdown.ts` es el único conversor (lo usan el importador de un artículo y el
+  de series): repara las llamadas dañadas solo si coinciden una a una con notas sin llamada (si no,
+  informa y no adivina) y pasa las notas a GFM, que `remark-gfm` ya muestra con ida y vuelta. La
+  pantalla `/admin/series/importar` convierte cada archivo por separado (ninguna petición se acerca al
+  límite de 4,5 MB de Vercel), propone rótulo, título, resumen, dirección y orden **a partir del texto del
+  autor**, deja editarlo todo y crea **borradores**. Publicar (`/api/admin/series/[id]/publicar`) y
+  avisar (`notificarNuevaSerie`) son botones aparte en `/admin/series`.
+- **Consecuencia:** hay tres pasos explícitos (importar, publicar, avisar) en vez de uno, a propósito:
+  el autor revisa antes de que nada sea público y se manda un solo correo. Publicar separa las fechas
+  un segundo para que en las listas por fecha salga primero el primer capítulo; la portada («Recientes»)
+  no excluye capítulos de serie, así que un libro entero publicado de golpe la ocupa. La vista PDF ganó
+  `remark-gfm` (para las notas), de modo que ahora también imprime tablas.

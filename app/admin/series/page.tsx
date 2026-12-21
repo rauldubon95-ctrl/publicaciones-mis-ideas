@@ -26,6 +26,11 @@ export default async function SeriesAdminPage() {
         serie o a ninguna, y nada se asigna solo: tú decides cuál es independiente y cuál se suma.
         También puedes hacerlo al escribir o editar un texto.
       </p>
+      <p className="mb-8">
+        <Link href="/admin/series/importar" className="inline-flex items-center rounded-sm border border-zinc-300 bg-white px-3 py-2 text-sm font-medium text-zinc-800 hover:bg-zinc-50">
+          Importar una serie desde Word →
+        </Link>
+      </p>
       <SeriesAdminPanel inicial={{ series, sinSerie }} />
     </div>
   );

@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { formatFecha } from "@/lib/utils";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { urlTransformArticulo } from "@/lib/markdownSeguro";
+import { OPCIONES_NOTAS_AL_PIE, urlTransformArticulo } from "@/lib/markdownSeguro";
 import ReaccionButtons from "@/components/ReaccionButtons";
 import TrackView from "@/components/TrackView";
 import TarjetaAutor from "@/components/TarjetaAutor";
@@ -82,9 +82,11 @@ function crearEncabezados() {
     return n === 1 ? base : `${base}-${n}`;
   };
   const crear = (Tag: "h2" | "h3" | "h4" | "h5" | "h6") =>
-    function Encabezado({ children }: { children?: ReactNode }) {
+    // `id` solo llega ya puesto en el título de las notas al pie («footnote-label»), al que
+    // apuntan las llamadas con aria-describedby; el resto genera su id desde el texto.
+    function Encabezado({ children, id }: { children?: ReactNode; id?: string }) {
       return (
-        <Tag id={idPara(children)} tabIndex={-1}>
+        <Tag id={id ?? idPara(children)} tabIndex={-1}>
           {Children.toArray(children)}
         </Tag>
       );
@@ -343,6 +345,7 @@ export default async function PublicacionPage({ params, searchParams }: Props) {
           >
             <ReactMarkdown
               remarkPlugins={[remarkGfm]}
+              remarkRehypeOptions={OPCIONES_NOTAS_AL_PIE}
               urlTransform={urlTransformArticulo}
               components={{
                 ...encabezados,

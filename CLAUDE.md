@@ -206,6 +206,15 @@ fallo del código.
     perfiles del autor (LinkedIn, Facebook, YouTube) están en `lib/autor.ts`, de donde salen el pie de
     página, la tarjeta del autor y el `sameAs` de los datos estructurados. El QR se dibuja en servidor con
     `components/CodigoQR.tsx` (`uqr`); no uses servicios externos de QR.
+38. **Un libro por capítulos se carga con `/admin/series/importar`, no texto por texto.** Se suben los
+    `.docx` (se convierten de a uno con `lib/docxAMarkdown.ts`: rótulo y título salen del propio documento,
+    las notas al pie pasan a notas de GFM `[^n]` y se repara un Word con llamadas a nota dañadas), se revisan
+    y se crean como **borradores**. Después, en `/admin/series`: «Publicar borradores» (no avisa a nadie) y,
+    por último, «Avisar a suscriptores» (un solo correo, regla 34). Publicar capítulo a capítulo desde el
+    editor con el aviso marcado mandaría un correo por capítulo. Al publicar se sincroniza el asistente en
+    segundo plano; después ejecuta `/admin/embed-backfill` (regla 28). Las notas al pie se muestran con
+    `OPCIONES_NOTAS_AL_PIE` (`lib/markdownSeguro.ts`) en el artículo y en la vista PDF, que ahora usa
+    `remark-gfm`. Un texto admite hasta 100 000 caracteres.
 
 ## 6. Comandos
 

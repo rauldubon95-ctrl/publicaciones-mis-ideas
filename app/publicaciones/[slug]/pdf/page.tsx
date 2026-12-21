@@ -2,7 +2,8 @@ import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { formatFecha } from "@/lib/utils";
 import ReactMarkdown from "react-markdown";
-import { urlTransformArticulo } from "@/lib/markdownSeguro";
+import remarkGfm from "remark-gfm";
+import { OPCIONES_NOTAS_AL_PIE_IMPRESION, urlTransformArticulo } from "@/lib/markdownSeguro";
 import { isAdminAuthorized } from "@/lib/adminAuth";
 import { tieneAccesoComprado } from "@/lib/accesoContenido";
 import type { Metadata } from "next";
@@ -77,7 +78,13 @@ export default async function PdfPage({ params }: Props) {
 
         {/* Cuerpo del artículo */}
         <div className="pdf-body prose-pdf">
-          <ReactMarkdown urlTransform={urlTransformArticulo}>{publicacion.contenido}</ReactMarkdown>
+          <ReactMarkdown
+            remarkPlugins={[remarkGfm]}
+            remarkRehypeOptions={OPCIONES_NOTAS_AL_PIE_IMPRESION}
+            urlTransform={urlTransformArticulo}
+          >
+            {publicacion.contenido}
+          </ReactMarkdown>
         </div>
 
         {/* Pie de página */}
