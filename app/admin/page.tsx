@@ -311,7 +311,7 @@ export default function AdminPage() {
           <p className="text-zinc-400 text-sm mt-1">
             {total === 0
               ? "Sin publicaciones"
-              : `${total} publicación${total !== 1 ? "es" : ""}`}
+              : `${total} ${total === 1 ? "publicación" : "publicaciones"}`}
           </p>
         </div>
         <button onClick={handleLogout} className="btn-secondary text-sm">

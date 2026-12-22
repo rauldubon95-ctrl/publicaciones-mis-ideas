@@ -1,5 +1,6 @@
 "use client";
 import MuroPagoBase from "./MuroPagoBase";
+import { LIMITE_DESCARGAS, VENTANA_ACCESO_DIAS } from "@/lib/accesoComun";
 
 interface Props {
   libroId: string;
@@ -16,8 +17,8 @@ export default function MuroLibro({ libroId, titulo, precioCentavos }: Props) {
       endpoint="/api/libros/comprar"
       titulo={titulo}
       heading={`Comprar por $${precio} USD`}
-      descripcionAntes="Acceso permanente al PDF de "
-      descripcionDespues=". El enlace de descarga te llega por correo para que puedas acceder desde cualquier dispositivo."
+      descripcionAntes="Compras el PDF de "
+      descripcionDespues={`. El enlace te llega por correo y funciona en cualquier dispositivo durante ${VENTANA_ACCESO_DIAS} días, con un máximo de ${LIMITE_DESCARGAS} descargas.`}
       botonLabel={`Comprar por $${precio} USD`}
       precioCentavos={precioCentavos}
     />

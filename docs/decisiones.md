@@ -99,6 +99,11 @@ las más instructivas.
 - **Consecuencia:** dentro del recurso no hay `localStorage` (dos recursos dejan de recordar
   su progreso entre visitas). Si hiciera falta persistencia, la vía correcta es servirlos
   desde un subdominio aparte, no reabrir el permiso.
+- **Ventanas y descargas (22-12-2026):** el aislamiento también impedía abrir las fuentes que citan los
+  recursos y descargar lo que ellos mismos generan: el visitante pulsaba y no pasaba nada. Se añadieron
+  `allow-popups`, `allow-popups-to-escape-sandbox` y `allow-downloads`, iguales en la cabecera y en el
+  `<iframe>`. El origen sigue siendo opaco: se comprobó que el recurso no puede leer cookies, la página que lo
+  contiene ni `localStorage`, ni navegar la ventana superior.
 
 ### 14. Identificadores: validar contra el formato real, no contra uno supuesto
 - **Qué pasó:** dos rutas validaban ids como UUID cuando Prisma genera CUID. Ambas
@@ -263,3 +268,19 @@ las más instructivas.
   `lib/juegoCompleto.ts` reconoce la edición por lo que el propio archivo declara (`edicion.id` y que traiga
   todos los lugares de su Atlas), sin copiar aquí contenido de pago. Las rutas de `/admin/recursos` tampoco
   aceptan crear ese recurso ni dejarlo gratis. Al actualizar no se tocan título ni descripción.
+
+### 27. Los títulos de Recursos se proponen en el código y los guarda el autor
+- **Contexto:** varios recursos se subieron con el nombre del archivo como título. Corregirlos uno por uno en
+  el editor obliga a reenviar el HTML entero cada vez, y ningún cambio de contenido debe hacerse sin el autor.
+- **Decisión:** `lib/propuestaRecursos.ts` guarda cada propuesta junto al texto que reemplaza, y
+  `/admin/recursos/titulos` la muestra editable al lado de lo que hay ahora. Nada se escribe hasta pulsar
+  «Guardar». La ruta solo toca `titulo` y `descripcion`, todos o ninguno; el slug nunca cambia.
+- **Consecuencia:** si el autor ya cambió un texto, la propuesta deja de aplicarse a ese texto y manda el suyo.
+  La pantalla sirve después para revisar todos los títulos juntos, con o sin propuesta.
+
+### 28. Lo que promete el muro de pago sale de las constantes que lo aplican
+- **Contexto:** los plazos de acceso cambiaron (regla 17 de `CLAUDE.md`) y los textos de compra no.
+- **Decisión:** los cuatro muros escriben los días y el número de descargas con `VENTANA_ACCESO_DIAS` y
+  `LIMITE_DESCARGAS` (`lib/accesoComun.ts`). Si cambia la política, cambia el texto.
+- **Además:** quien abre un enlace de compra inválido o con el pago sin confirmar llega al listado con un aviso
+  que le dice qué hacer (`components/AvisoEnlaceInvalido.tsx`).

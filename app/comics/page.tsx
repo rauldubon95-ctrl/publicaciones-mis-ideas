@@ -101,12 +101,12 @@ export default async function ComicsPage() {
                   <h2 className="font-serif font-semibold text-zinc-900 group-hover:text-amber-700 transition-colors text-lg leading-snug">
                     {c.titulo}
                   </h2>
-                  <p className="text-zinc-500 text-sm leading-relaxed line-clamp-2 flex-1">
+                  <p className="text-zinc-500 text-sm leading-relaxed line-clamp-2">
                     {c.descripcion}
                   </p>
-                  <div className="flex items-center justify-between mt-2 pt-3 border-t border-zinc-100 text-xs text-zinc-500">
+                  <div className="flex items-center justify-between mt-auto pt-3 border-t border-zinc-100 text-xs text-zinc-500">
                     <time>{formatFecha(c.creadoAt)}</time>
-                    {!pdf && <span>{c._count.paginas} páginas</span>}
+                    {!pdf && <span>{c._count.paginas} {c._count.paginas === 1 ? "página" : "páginas"}</span>}
                     {pdf && (
                       <span className="inline-flex items-center gap-1 text-amber-700">
                         Leer <span aria-hidden>→</span>

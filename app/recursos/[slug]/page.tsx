@@ -129,11 +129,11 @@ export default async function RecursoPage({ params, searchParams }: Props) {
       )}
 
       {/* Encabezado compacto */}
-      <header className="mb-3 border-b border-zinc-200 pb-3 flex items-center justify-between gap-4">
+      <header className="mb-3 border-b border-zinc-200 pb-3 flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
         <div className="min-w-0">
-          <h1 className="text-xl font-serif font-semibold text-zinc-900 truncate">{recurso.titulo}</h1>
+          <h1 className="text-xl font-serif font-semibold text-zinc-900 text-balance wrap-anywhere">{recurso.titulo}</h1>
           {recurso.descripcion && (
-            <p className="text-zinc-500 text-xs mt-0.5 truncate">{recurso.descripcion}</p>
+            <p className="text-zinc-600 text-sm mt-1 line-clamp-3 sm:line-clamp-2">{recurso.descripcion}</p>
           )}
         </div>
         {puedeVer && (
@@ -164,7 +164,7 @@ export default async function RecursoPage({ params, searchParams }: Props) {
             <iframe
               src={`/api/recursos/${slug}/html`}
               // Sin allow-same-origin a propósito: scripts + mismo origen anularían el aislamiento.
-              sandbox="allow-scripts allow-forms"
+              sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads"
               referrerPolicy="no-referrer"
               className="w-full h-full border-0"
               title={recurso.titulo}

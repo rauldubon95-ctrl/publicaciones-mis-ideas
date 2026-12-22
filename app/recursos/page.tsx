@@ -2,6 +2,7 @@ import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { formatFecha } from "@/lib/utils";
 import PrecioConConversion from "@/components/PrecioConConversion";
+import AvisoEnlaceInvalido from "@/components/AvisoEnlaceInvalido";
 import type { Metadata } from "next";
 import { canonicalUrl } from "@/lib/seo";
 import { unstable_cache } from "next/cache";
@@ -27,8 +28,8 @@ const getRecursos = unstable_cache(
   { revalidate: 300, tags: ["recursos"] }
 );
 
-export default async function RecursosPage() {
-  const recursos = await getRecursos();
+export default async function RecursosPage({ searchParams }: { searchParams: Promise<{ acceso?: string }> }) {
+  const [recursos, { acceso }] = await Promise.all([getRecursos(), searchParams]);
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-14">
@@ -43,6 +44,8 @@ export default async function RecursosPage() {
           Guías, instrumentos, metodologías, bases conceptuales y materiales técnicos disponibles para consulta y descarga.
         </p>
       </header>
+
+      <AvisoEnlaceInvalido acceso={acceso} />
 
       {recursos.length === 0 ? (
         <div className="text-center py-20 text-zinc-500 border border-dashed border-zinc-200 rounded-xl">
@@ -64,8 +67,9 @@ export default async function RecursosPage() {
                   {r.titulo}
                 </Link>
               </h2>
-              <p className="mt-2 flex-1 text-zinc-600 leading-relaxed line-clamp-3 text-pretty">{r.descripcion}</p>
-              <div className="mt-4 flex items-center justify-between gap-3 text-sm text-zinc-500">
+              {/* Sin flex-1: al estirarse, el párrafo enseñaba renglones después de los puntos suspensivos. */}
+              <p className="mt-2 text-zinc-600 leading-relaxed line-clamp-3 text-pretty">{r.descripcion}</p>
+              <div className="mt-auto pt-4 flex items-center justify-between gap-3 text-sm text-zinc-500">
                 <time dateTime={new Date(r.creadoAt).toISOString()}>{formatFecha(r.creadoAt)}</time>
                 {r.esPremium && r.precioCentavos != null && r.precioCentavos > 0 && (
                   <PrecioConConversion centavosUSD={r.precioCentavos} tamano="sm" mostrarNotaReferencial={false} />

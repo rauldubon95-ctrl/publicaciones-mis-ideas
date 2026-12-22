@@ -1,5 +1,6 @@
 "use client";
 import MuroPagoBase from "./MuroPagoBase";
+import { VENTANA_ACCESO_DIAS } from "@/lib/accesoComun";
 
 interface Props {
   publicacionId: string;
@@ -16,8 +17,8 @@ export default function MuroPago({ publicacionId, titulo, precioCentavos }: Prop
       endpoint="/api/comprar"
       titulo={titulo}
       heading={`Continúa leyendo por $${precio} USD`}
-      descripcionAntes="Compra única que te da acceso permanente a "
-      descripcionDespues=". El enlace para abrirlo te llega por correo."
+      descripcionAntes="Compra única para leer "
+      descripcionDespues={` durante ${VENTANA_ACCESO_DIAS} días. El enlace para abrirlo te llega por correo.`}
       botonLabel={`Comprar acceso por $${precio}`}
       conDegradado
       precioCentavos={precioCentavos}
