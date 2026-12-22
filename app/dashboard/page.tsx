@@ -48,7 +48,8 @@ export default async function DashboardPage() {
           <p className="text-sm mt-1">Aún no hay tableros publicados.</p>
         </div>
       ) : (
-        <div className="grid gap-4">
+        /* grid-cols-1 = minmax(0, 1fr): sin él, la columna crece hasta el nombre de archivo más largo. */
+        <div className="grid grid-cols-1 gap-4">
           {tableros.map((t) => (
             <Link
               key={t.id}
@@ -62,18 +63,18 @@ export default async function DashboardPage() {
                       {t.categoria}
                     </span>
                   )}
-                  <h2 className="text-base font-semibold text-zinc-900 group-hover:text-brand-700 transition-colors truncate">
+                  <h2 className="text-base font-semibold text-zinc-900 group-hover:text-brand-700 transition-colors wrap-anywhere">
                     {t.titulo}
                   </h2>
                   {t.descripcion && (
                     <p className="text-sm text-zinc-500 mt-1 line-clamp-2">{t.descripcion}</p>
                   )}
-                  <div className="flex items-center gap-3 mt-3">
-                    <span className="flex items-center gap-1 text-xs text-zinc-500">
-                      <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-3">
+                    <span className="flex items-center gap-1 min-w-0 text-xs text-zinc-500">
+                      <svg className="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                       </svg>
-                      {t.archivoNombre}
+                      <span className="min-w-0 wrap-anywhere">{t.archivoNombre}</span>
                     </span>
                     <time className="text-xs text-zinc-500">
                       {new Date(t.creadoAt).toLocaleDateString("es", { year: "numeric", month: "long" })}

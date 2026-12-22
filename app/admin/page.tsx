@@ -61,6 +61,17 @@ const SECCIONES = [
     ),
   },
   {
+    href: "/admin/juego",
+    grupo: "Catálogo",
+    label: "Juego",
+    desc: "Publicar o actualizar la edición completa y su precio",
+    icon: (
+      <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" d="M7 8h10a5 5 0 015 5v0a4 4 0 01-7.2 2.4L14 14.5h-4l-.8.9A4 4 0 012 13v0a5 5 0 015-5zm.5 3v3M6 12.5h3M16 11.5h.01M18 13.5h.01" />
+      </svg>
+    ),
+  },
+  {
     href: "/admin/libros",
     grupo: "Catálogo",
     label: "Libros",

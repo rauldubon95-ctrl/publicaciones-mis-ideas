@@ -87,14 +87,14 @@ export default function SelectorMoneda() {
       <button
         type="button"
         onClick={() => setAbierto((v) => !v)}
-        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-medium text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100 transition-colors"
+        className="inline-flex items-center gap-1.5 px-2.5 lg:px-1.5 xl:px-2.5 py-1.5 rounded-full text-xs font-medium text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100 transition-colors"
         aria-label={`Cambiar moneda referencial (actual: ${actual.nombre})`}
         aria-haspopup="listbox"
         aria-expanded={abierto}
       >
         <span aria-hidden className="text-sm leading-none">{actual.bandera}</span>
         <span className="tabular-nums">{actual.codigo}</span>
-        <svg className={`w-3 h-3 text-zinc-500 transition-transform ${abierto ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
+        <svg className={`w-3 h-3 lg:hidden xl:block text-zinc-500 transition-transform ${abierto ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
           <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
         </svg>
       </button>

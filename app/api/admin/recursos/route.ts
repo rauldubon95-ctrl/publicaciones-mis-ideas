@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { isAdminAuthorized, unauthorizedResponse } from "@/lib/adminAuth";
 import { prisma } from "@/lib/prisma";
 import { toSlug } from "@/lib/utils";
+import { SLUG_JUEGO_COMPLETO } from "@/lib/juego";
 
 export const dynamic = "force-dynamic";
 
@@ -36,6 +37,9 @@ export async function POST(req: NextRequest) {
     : null;
 
   const slug = toSlug(titulo);
+  if (slug === SLUG_JUEGO_COMPLETO) {
+    return NextResponse.json({ error: "La edición completa del juego se publica en Administración → Juego." }, { status: 400 });
+  }
   const existe = await prisma.recursoHtml.findUnique({ where: { slug } });
   if (existe) return NextResponse.json({ error: "Ya existe un recurso con ese título" }, { status: 409 });
 

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isAdminAuthorized, unauthorizedResponse } from "@/lib/adminAuth";
 import { prisma } from "@/lib/prisma";
+import { SLUG_JUEGO_COMPLETO } from "@/lib/juego";
 
 export const dynamic = "force-dynamic";
 
@@ -28,6 +29,11 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   const resumen = typeof resumenPublico === "string" && resumenPublico.trim()
     ? resumenPublico.trim().slice(0, 2000)
     : null;
+
+  // La edición completa del juego nunca queda gratis por un descuido.
+  if (!premium && (await prisma.recursoHtml.count({ where: { id, slug: SLUG_JUEGO_COMPLETO } })) > 0) {
+    return NextResponse.json({ error: "La edición completa del juego no puede quedar gratis. Déjela como «Recurso de pago»." }, { status: 400 });
+  }
 
   const recurso = await prisma.recursoHtml.update({
     where: { id },

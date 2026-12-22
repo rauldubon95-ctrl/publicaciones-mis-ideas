@@ -47,7 +47,7 @@ Mapa de mantenimiento de la base de datos. La **fuente de verdad del modelo** es
 
 | Tabla | Qué guarda | Archivos que la usan |
 |---|---|---|
-| `RecursoHtml` | Recursos interactivos (HTML) gratuitos o de pago. | `app/admin/recursos/editar/[id]/page.tsx`, `app/api/admin/recursos/[id]/route.ts`, `app/api/admin/recursos/route.ts`, `app/api/recursos/[slug]/descargar/route.ts` (+5) |
+| `RecursoHtml` | Recursos interactivos (HTML) gratuitos o de pago. | `app/admin/recursos/editar/[id]/page.tsx`, `app/api/admin/recursos/[id]/route.ts`, `app/api/admin/recursos/route.ts`, `app/api/recursos/[slug]/descargar/route.ts` (+7) |
 | `Tablero` | Tableros y plantillas de Excel, gratuitos o de pago. | `app/api/admin/tableros/[id]/route.ts`, `app/api/admin/tableros/route.ts`, `app/api/dashboard/[id]/descargar/route.ts`, `app/api/dashboard/[id]/route.ts` (+3) |
 | `Libro` | Tus libros en PDF a la venta o gratis. | `app/admin/libros/editar/[id]/page.tsx`, `app/api/admin/libros/[id]/route.ts`, `app/api/admin/libros/route.ts`, `app/api/admin/monetizacion/route.ts` (+6) |
 | `DescargaLibro` | Cada descarga de un libro (solo el tipo de dispositivo). | `app/api/libros/[slug]/descargar/route.ts` |
