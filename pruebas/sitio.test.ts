@@ -1,0 +1,433 @@
+// Pruebas del cobro, del acceso y del respaldo. Corren con:  npm run build && npm test
+// Usan una base local que se crea y se borra sola, y PayPal, Resend y el almacén de mentira (entorno.ts).
+
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
+import path from "node:path";
+import { after, before, beforeEach, describe, test } from "node:test";
+import JSZip from "jszip";
+import { Prisma, type PrismaClient } from "@prisma/client";
+import { LIMITE_DESCARGAS, VENTANA_ACCESO_DIAS } from "@/lib/accesoComun";
+import { restaurar } from "@/scripts/restaurar-respaldo";
+import {
+  apagar, arrancar, borrarBase, CLAVE_ADMIN, crearBase, destino, esperar, FIRMA_BUENA, registroDelSitio, servicios,
+  visitante, type Visitante,
+} from "./entorno";
+
+const DIA = 24 * 60 * 60 * 1000;
+const SECRETO = "FRASE-QUE-SOLO-LEE-QUIEN-PAGA";
+const PDF = Buffer.from("%PDF-1.4 libro de prueba");
+const XLSX = Buffer.from("PK excel de prueba");
+let db: PrismaClient;
+
+before(async () => {
+  db = await arrancar("pruebas_sitio");
+  servicios.archivos = {
+    libros: { "pdfs/pago.pdf": PDF, "pdfs/gratis.pdf": PDF, "portadas/uno.jpg": Buffer.from("imagen") },
+    datos: { "pago.xlsx": XLSX },
+    comics: { "tira/1.png": Buffer.from("página uno"), "tira/2.png": Buffer.from("página dos") },
+  };
+  await db.publicacion.create({
+    data: {
+      id: "art-pago", slug: "articulo-de-pago", titulo: "Artículo de pago", resumen: "Resumen", publicado: true,
+      publicadoAt: new Date(), esPremium: true, precioCentavos: 300,
+      contenido: `${"Texto de muestra. ".repeat(80)}\n\n${SECRETO}`,
+    },
+  });
+  await db.publicacion.create({
+    data: {
+      id: "art-libre", slug: "articulo-libre", titulo: "Artículo libre", resumen: "Resumen", publicado: true,
+      publicadoAt: new Date(), contenido: "Texto abierto para todo el mundo.",
+    },
+  });
+  await db.libro.create({
+    data: { id: "lib-pago", slug: "libro-de-pago", titulo: "Libro de pago", descripcion: "d", precioCentavos: 500, urlPdf: "pdfs/pago.pdf", publicado: true },
+  });
+  await db.libro.create({
+    data: { id: "lib-gratis", slug: "libro-gratis", titulo: "Libro gratis", descripcion: "d", precioCentavos: 0, urlPdf: "pdfs/gratis.pdf", publicado: true },
+  });
+  await db.recursoHtml.create({
+    data: { id: "rec-pago", slug: "recurso-de-pago", titulo: "Recurso de pago", descripcion: "d", contenido: `<p>${SECRETO}</p>`, publicado: true, esPremium: true, precioCentavos: 700 },
+  });
+  await db.tablero.create({
+    data: { id: "tab-pago", slug: "tablero-de-pago", titulo: "Tablero de pago", archivoUrl: "pago.xlsx", archivoNombre: "pago.xlsx", preview: `{"nota":"${SECRETO}"}`, publicado: true, esPremium: true, precioCentavos: 900 },
+  });
+});
+after(async () => {
+  if (db) await apagar(db, "pruebas_sitio");
+});
+beforeEach(() => {
+  servicios.ordenes.length = servicios.capturas.length = servicios.correos.length = 0;
+  servicios.paypalCaido = false;
+  servicios.estadoCaptura = "COMPLETED";
+  servicios.archivoIlegible = "";
+});
+
+// ── Los cuatro productos comparten las mismas reglas de cobro ──
+interface Pedido { id: string; estado: string; montoCentavos: number; tokenAcceso: string; expiraAccesoAt: Date | null }
+interface Pedidos {
+  findUniqueOrThrow(a: { where: { id: string } }): Promise<Pedido>;
+  update(a: { where: { id: string }; data: Record<string, unknown> }): Promise<Pedido>;
+  create(a: { data: Record<string, unknown> }): Promise<Pedido>;
+}
+const PRODUCTOS = [
+  { nombre: "artículo", id: "art-pago", campo: "publicacionId", centavos: 300, comprar: "/api/comprar", exito: "/comprar/exito", prefijo: "contenido:", leer: "/leer/", ficha: "/publicaciones/articulo-de-pago", pedidos: () => db.pedidoContenido as unknown as Pedidos },
+  { nombre: "libro", id: "lib-pago", campo: "libroId", centavos: 500, comprar: "/api/libros/comprar", exito: "/libros/comprar/exito", prefijo: "libro:", leer: "/leer/libro/", ficha: "/libros/libro-de-pago", pedidos: () => db.pedidoLibro as unknown as Pedidos },
+  { nombre: "recurso", id: "rec-pago", campo: "recursoId", centavos: 700, comprar: "/api/recursos/comprar", exito: "/recursos/comprar/exito", prefijo: "recurso:", leer: "/leer/recurso/", ficha: "/recursos/recurso-de-pago", pedidos: () => db.pedidoRecurso as unknown as Pedidos },
+  { nombre: "tablero", id: "tab-pago", campo: "tableroId", centavos: 900, comprar: "/api/dashboard/comprar", exito: "/dashboard/comprar/exito", prefijo: "dashboard:", leer: "/leer/dashboard/", ficha: "/dashboard/tablero-de-pago", pedidos: () => db.pedidoDashboard as unknown as Pedidos },
+] as const;
+type Producto = (typeof PRODUCTOS)[number];
+const producto = (nombre: Producto["nombre"]) => PRODUCTOS.find((p) => p.nombre === nombre) as Producto;
+
+let serie = 0;
+const correoNuevo = () => `comprador${++serie}@ejemplo.org`;
+
+/** Compra como lo hace el formulario y devuelve el pedido pendiente con su orden de PayPal. */
+async function comprar(p: Producto, extra: Record<string, unknown> = {}) {
+  const email = correoNuevo();
+  const quien = visitante();
+  const r = await quien.pedir(p.comprar, { json: { [p.campo]: p.id, email, nombre: "Compradora", ...extra } });
+  assert.equal(r.status, 200, await r.clone().text());
+  const orden = servicios.ordenes.at(-1)!;
+  const customId = orden.purchase_units[0].custom_id!;
+  assert.ok(customId.startsWith(p.prefijo), customId);
+  const pedido = await p.pedidos().findUniqueOrThrow({ where: { id: customId.slice(p.prefijo.length) } });
+  return { quien, email, orden, customId, pedido, url: ((await r.json()) as { url: string }).url };
+}
+
+function avisoPayPal(tipo: string, customId: string, { firma = FIRMA_BUENA, id = `EV-${++serie}`, orden = "" } = {}) {
+  return visitante().pedir("/api/donaciones/webhook", {
+    json: {
+      id, event_type: `PAYMENT.CAPTURE.${tipo}`,
+      resource: { ...(customId && { custom_id: customId }), amount: { value: "5.00" }, supplementary_data: { related_ids: { order_id: orden } } },
+    },
+    headers: {
+      "paypal-transmission-id": "t", "paypal-transmission-time": "t", "paypal-cert-url": "c", "paypal-auth-algo": "a",
+      "paypal-transmission-sig": firma,
+    },
+  });
+}
+
+/** Crea un pedido ya pagado y abre su enlace, como quien llega desde el correo. */
+async function conCompra(p: Producto, datos: Record<string, unknown> = {}) {
+  const pedido = await p.pedidos().create({
+    data: { [p.campo]: p.id, emailComprador: correoNuevo(), montoCentavos: p.centavos, estado: "COMPLETADO", expiraAccesoAt: new Date(Date.now() + DIA), ...datos },
+  });
+  const quien = visitante();
+  const entrada = await quien.pedir(p.leer + pedido.tokenAcceso);
+  return { pedido, quien, entrada };
+}
+const correosPara = (email: string) => servicios.correos.filter((c) => [c.to].flat().includes(email));
+
+for (const p of PRODUCTOS) {
+  describe(`Cobro: ${p.nombre}`, () => {
+    test("cobra el precio de la base aunque el navegador mande otro", async () => {
+      const { orden, pedido, url } = await comprar(p, { precioCentavos: 1, montoCentavos: 1, precio: 0.01 });
+      assert.deepEqual(orden.purchase_units[0].amount, { currency_code: "USD", value: (p.centavos / 100).toFixed(2) });
+      assert.equal(pedido.montoCentavos, p.centavos);
+      assert.equal(pedido.estado, "PENDIENTE");
+      assert.match(url, /^https:\/\/www\.sandbox\.paypal\.com\//);
+      assert.ok(orden.payment_source.paypal.experience_context.return_url.includes(`${p.exito}?pedido_id=${pedido.id}`));
+    });
+
+    test("si PayPal no responde, avisa y cancela el pedido", async () => {
+      servicios.paypalCaido = true;
+      const email = correoNuevo();
+      const r = await visitante().pedir(p.comprar, { json: { [p.campo]: p.id, email } });
+      assert.equal(r.status, 502);
+      const [fila] = await db.$queryRawUnsafe<{ estado: string }[]>(
+        `SELECT estado FROM "${{ artículo: "PedidoContenido", libro: "PedidoLibro", recurso: "PedidoRecurso", tablero: "PedidoDashboard" }[p.nombre]}" WHERE "emailComprador" = $1`, email,
+      );
+      assert.equal(fila.estado, "CANCELADO");
+    });
+
+    test("un aviso con firma falsa no completa la compra", async () => {
+      const { customId, pedido, email } = await comprar(p);
+      assert.equal((await avisoPayPal("COMPLETED", customId, { firma: "falsa" })).status, 401);
+      assert.equal((await p.pedidos().findUniqueOrThrow({ where: { id: pedido.id } })).estado, "PENDIENTE");
+      assert.equal(correosPara(email).length, 0);
+    });
+
+    test("un aviso legítimo completa la compra, una sola vez, y envía un solo enlace", async () => {
+      const { customId, pedido, email } = await comprar(p);
+      const id = `EV-${++serie}`;
+      assert.equal((await avisoPayPal("COMPLETED", customId, { id })).status, 200);
+      const pagado = await p.pedidos().findUniqueOrThrow({ where: { id: pedido.id } });
+      assert.equal(pagado.estado, "COMPLETADO");
+      const dias = (pagado.expiraAccesoAt!.getTime() - Date.now()) / DIA;
+      assert.ok(Math.abs(dias - VENTANA_ACCESO_DIAS) < 0.01, `vence en ${dias} días`);
+
+      const repetido = await avisoPayPal("COMPLETED", customId, { id });
+      assert.equal(((await repetido.json()) as { duplicado?: boolean }).duplicado, true);
+      await avisoPayPal("COMPLETED", customId); // otro aviso del mismo pago
+      const correos = correosPara(email);
+      assert.equal(correos.length, 1);
+      assert.ok(correos[0].html?.includes(p.leer + pedido.tokenAcceso));
+    });
+
+    test("al volver de PayPal se confirma la compra y el aviso posterior no la duplica", async () => {
+      const { customId, pedido, email, quien } = await comprar(p);
+      const pagina = await quien.pedir(`${p.exito}?pedido_id=${pedido.id}&token=ORDEN-X`);
+      assert.ok((await pagina.text()).includes(p.leer + pedido.tokenAcceso));
+      assert.deepEqual(servicios.capturas, ["ORDEN-X"]);
+      assert.equal((await p.pedidos().findUniqueOrThrow({ where: { id: pedido.id } })).estado, "COMPLETADO");
+      await avisoPayPal("COMPLETED", customId);
+      assert.equal(correosPara(email).length, 1);
+    });
+
+    test("si el pago no se completó, volver de PayPal no da acceso", async () => {
+      servicios.estadoCaptura = "PENDING";
+      const { pedido, email, quien } = await comprar(p);
+      const html = await (await quien.pedir(`${p.exito}?pedido_id=${pedido.id}&token=ORDEN-Y`)).text();
+      assert.ok(!html.includes(pedido.tokenAcceso));
+      assert.equal((await p.pedidos().findUniqueOrThrow({ where: { id: pedido.id } })).estado, "PENDIENTE");
+      assert.equal(correosPara(email).length, 0);
+      assert.match(destino(await quien.pedir(p.leer + pedido.tokenAcceso)), /acceso=invalido/);
+    });
+
+    test("un reembolso cierra el acceso", async () => {
+      const { pedido, entrada } = await conCompra(p);
+      assert.equal(destino(entrada), p.ficha);
+      await avisoPayPal("REFUNDED", p.prefijo + pedido.id);
+      assert.match(destino(await visitante().pedir(p.leer + pedido.tokenAcceso)), /acceso=invalido/);
+    });
+
+    test("el enlace deja una cookie protegida", async () => {
+      const { entrada } = await conCompra(p);
+      const cookie = entrada.headers.getSetCookie().join("\n");
+      for (const parte of [/HttpOnly/i, /Secure/i, /SameSite=lax/i]) assert.match(cookie, parte);
+    });
+  });
+}
+
+test("una donación se confirma con el aviso de PayPal", async () => {
+  await db.donacion.create({ data: { monto: 500, stripeId: "ORDEN-DON" } });
+  await avisoPayPal("COMPLETED", "", { orden: "ORDEN-DON" });
+  assert.equal((await db.donacion.findUniqueOrThrow({ where: { stripeId: "ORDEN-DON" } })).estado, "COMPLETADO");
+});
+
+describe("Acceso", () => {
+  const caducado = { expiraAccesoAt: new Date(Date.now() - DIA) };
+
+  test("el artículo de pago no se filtra por ninguna página pública", async () => {
+    const quien = visitante();
+    for (const ruta of ["/publicaciones/articulo-de-pago", "/publicaciones/articulo-de-pago/pdf", "/publicaciones", "/", "/sitemap.xml", "/api/publicaciones"]) {
+      for (const headers of [{}, { RSC: "1" }] as Record<string, string>[]) {
+        const r = await quien.pedir(ruta, { headers });
+        assert.ok(!(await r.text()).includes(SECRETO), `${ruta} muestra el texto de pago`);
+      }
+    }
+    assert.match(await (await quien.pedir("/publicaciones/articulo-de-pago")).text(), /3\.00/);
+  });
+
+  test("quien compró el artículo lo lee completo; al caducar vuelve el muro", async () => {
+    const { quien, pedido } = await conCompra(producto("artículo"));
+    assert.ok((await (await quien.pedir("/publicaciones/articulo-de-pago")).text()).includes(SECRETO));
+    assert.ok((await (await quien.pedir("/publicaciones/articulo-de-pago/pdf")).text()).includes(SECRETO));
+    await db.pedidoContenido.update({ where: { id: pedido.id }, data: caducado });
+    assert.ok(!(await (await quien.pedir("/publicaciones/articulo-de-pago")).text()).includes(SECRETO));
+  });
+
+  test("el libro de pago solo se descarga con compra; el gratis, siempre", async () => {
+    const nadie = visitante();
+    assert.equal(destino(await nadie.pedir("/api/libros/libro-de-pago/descargar")), "/libros/libro-de-pago");
+    const gratis = await nadie.pedir("/api/libros/libro-gratis/descargar");
+    assert.deepEqual(Buffer.from(await gratis.arrayBuffer()), PDF);
+  });
+
+  const DESCARGAS = [
+    { p: producto("libro"), ruta: "/api/libros/libro-de-pago/descargar", contiene: PDF.toString() },
+    { p: producto("recurso"), ruta: "/api/recursos/recurso-de-pago/descargar", contiene: SECRETO },
+    { p: producto("tablero"), ruta: "/api/dashboard/tablero-de-pago/descargar", contiene: XLSX.toString() },
+  ];
+  for (const { p, ruta, contiene } of DESCARGAS) {
+    test(`${p.nombre}: ${LIMITE_DESCARGAS} descargas y ni una más, aunque se pidan a la vez`, async () => {
+      const { quien } = await conCompra(p);
+      const rs = await Promise.all(Array.from({ length: LIMITE_DESCARGAS + 3 }, () => quien.pedir(ruta)));
+      const buenas = rs.filter((r) => r.status === 200);
+      assert.equal(buenas.length, LIMITE_DESCARGAS);
+      for (const r of buenas) assert.ok((await r.text()).includes(contiene));
+      assert.match(destino(await quien.pedir(ruta)), /acceso=limite/);
+    });
+
+    test(`${p.nombre}: la descarga caduca; una compra anterior a la política (sin fecha) no`, async () => {
+      const { quien, pedido } = await conCompra(p);
+      await p.pedidos().update({ where: { id: pedido.id }, data: caducado });
+      assert.match(destino(await quien.pedir(ruta)), /acceso=caducado/);
+      const antigua = await conCompra(p, { expiraAccesoAt: null });
+      assert.equal((await antigua.quien.pedir(ruta)).status, 200);
+    });
+  }
+
+  test("la compra de un producto no abre otro", async () => {
+    const { quien, pedido } = await conCompra(producto("recurso"));
+    const otro = await db.recursoHtml.create({ data: { slug: "otro-de-pago", titulo: "Otro", descripcion: "d", contenido: SECRETO, publicado: true, esPremium: true, precioCentavos: 100 } });
+    quien.galletas.set(`rec_${otro.id.slice(0, 16)}`, pedido.tokenAcceso);
+    assert.equal((await quien.pedir("/api/recursos/otro-de-pago/html")).status, 402);
+  });
+
+  test("recurso y tablero: sin compra, muro; con compra caducada, se siguen viendo en pantalla", async () => {
+    const nadie = visitante();
+    assert.equal((await nadie.pedir("/api/recursos/recurso-de-pago/html")).status, 402);
+    const ficha = await (await nadie.pedir("/api/dashboard/tablero-de-pago")).text();
+    assert.ok(ficha.includes('"requiereAcceso":true') && !ficha.includes(SECRETO) && !ficha.includes("archivoUrl"));
+    const recurso = await conCompra(producto("recurso"), caducado);
+    assert.ok((await (await recurso.quien.pedir("/api/recursos/recurso-de-pago/html")).text()).includes(SECRETO));
+    const tablero = await conCompra(producto("tablero"), caducado);
+    assert.ok((await (await tablero.quien.pedir("/api/dashboard/tablero-de-pago")).text()).includes(SECRETO));
+  });
+});
+
+// ── Administración ──
+async function entrar(): Promise<Visitante> {
+  const quien = visitante();
+  assert.equal((await quien.pedir("/api/admin/login", { json: { clave: CLAVE_ADMIN } })).status, 200);
+  return quien;
+}
+
+describe("Administración", () => {
+  const raiz = path.resolve(__dirname, "../app/api/admin");
+  const rutas = (readdirSync(raiz, { recursive: true }) as string[])
+    .filter((f) => path.basename(f) === "route.ts" && !/^(login|logout)\//.test(f))
+    .flatMap((f) => {
+      const codigo = readFileSync(path.join(raiz, f), "utf8");
+      const url = `/api/admin/${path.dirname(f).replace(/\[[^\]]+\]/g, "no-existe")}`;
+      return [...codigo.matchAll(/export (?:async function|const) (GET|POST|PUT|PATCH|DELETE)\b/g)].map((m) => ({ metodo: m[1], url }));
+    });
+
+  test("una clave equivocada no entra", async () => {
+    const quien = visitante();
+    assert.equal((await quien.pedir("/api/admin/login", { json: { clave: "otra" } })).status, 401);
+    assert.equal(quien.galletas.size, 0);
+  });
+
+  test("ninguna ruta de administración responde sin sesión, ni con una sesión cerrada", async () => {
+    assert.ok(rutas.length > 50, `solo se encontraron ${rutas.length} rutas`);
+    const cerrada = await entrar();
+    const galleta = new Map(cerrada.galletas);
+    assert.equal((await cerrada.pedir("/api/admin/resumen")).status, 200);
+    await cerrada.pedir("/api/admin/logout", { method: "POST" });
+    galleta.forEach((v, k) => cerrada.galletas.set(k, v)); // alguien guardó la cookie de antes
+
+    for (const quien of [visitante(), cerrada]) {
+      const abiertas = await Promise.all(
+        rutas.map(async ({ metodo, url }) => {
+          const r = await quien.pedir(url, metodo === "GET" ? {} : { method: metodo, json: {} });
+          return r.status === 401 ? null : `${metodo} ${url} → ${r.status}`;
+        }),
+      );
+      assert.deepEqual(abiertas.filter(Boolean), []);
+    }
+    for (const pagina of ["configuracion", "juego", "nueva", "recursos/titulos", "series/importar", "editar/art-pago"]) {
+      assert.equal(destino(await cerrada.pedir(`/admin/${pagina}`)), "/admin/login", pagina);
+    }
+  });
+
+  test("renovar el enlace de un comprador reinicia plazo y descargas", async () => {
+    const admin = await entrar();
+    const { pedido } = await conCompra(producto("libro"), { expiraAccesoAt: new Date(Date.now() - DIA), descargas: LIMITE_DESCARGAS });
+    assert.equal((await admin.pedir(`/api/admin/ventas-libros/${pedido.id}/reenviar`, { method: "POST" })).status, 200);
+    const nuevo = await db.pedidoLibro.findUniqueOrThrow({ where: { id: pedido.id } });
+    assert.equal(nuevo.descargas, 0);
+    assert.ok(nuevo.expiraAccesoAt! > new Date(Date.now() + (VENTANA_ACCESO_DIAS - 1) * DIA));
+  });
+});
+
+describe("Visitas", () => {
+  test("cuenta la visita una vez y marca aparte las que tienen actividad", async () => {
+    const quien = visitante();
+    const contar = (extra = {}) => quien.pedir("/api/track", { json: { tipo: "publicacion", contenidoId: "art-libre", ...extra } });
+    const filas = () => db.vistaPublicacion.findMany({ where: { publicacionId: "art-libre" }, select: { conActividad: true } });
+    await contar({ actividad: true });
+    assert.deepEqual(await filas(), [], "la señal de actividad no crea visitas");
+    await contar();
+    await contar();
+    assert.deepEqual(await filas(), [{ conActividad: false }]);
+    await contar({ actividad: true });
+    await contar();
+    assert.deepEqual(await filas(), [{ conActividad: true }]);
+    await visitante().pedir("/api/track", { json: { tipo: "publicacion", contenidoId: "art-libre" } });
+
+    const metricas = (await (await (await entrar()).pedir("/api/admin/metricas")).json()) as { resumen: Record<string, unknown> };
+    assert.deepEqual(metricas.resumen.lectura, { medidas: 2, conActividad: 1 });
+    assert.equal(metricas.resumen.totalVistas, 2);
+  });
+});
+
+describe("Boletín", () => {
+  test("al terminar un artículo se invita a suscribirse; ante el muro de pago, no", async () => {
+    const quien = visitante();
+    const veces = async (slug: string) => (await (await quien.pedir(`/publicaciones/${slug}`)).text()).split('id="titulo-boletin"').length - 1;
+    assert.equal(await veces("articulo-libre"), 1);
+    assert.equal(await veces("articulo-de-pago"), 0);
+  });
+
+  test("suscribirse deja el correo pendiente y envía una confirmación", async () => {
+    const email = correoNuevo();
+    assert.equal((await visitante().pedir("/api/subscribe", { json: { email, website: "" } })).status, 200);
+    assert.equal((await db.subscription.findUniqueOrThrow({ where: { email } })).status, "PENDING");
+    assert.equal(correosPara(email).length, 1);
+  });
+});
+
+describe("Respaldo", () => {
+  const bajar = async (quien: Visitante, parte: string) => {
+    const r = await quien.pedir(`/api/admin/respaldo?parte=${parte}`);
+    assert.equal(r.status, 200);
+    assert.match(r.headers.get("cache-control") ?? "", /no-store/);
+    return Buffer.from(await r.arrayBuffer());
+  };
+
+  test("trae todo, sin sesiones, y se restaura idéntico en una base vacía", async () => {
+    const raizC = await db.comentario.create({ data: { publicacionId: "art-libre", autorNombre: "Ana", contenido: "Hola" } });
+    await db.comentario.create({ data: { publicacionId: "art-libre", autorNombre: "Raúl", contenido: "¡Gracias! ñ «»", parentId: raizC.id, profundidad: 1 } });
+    const bytes = await bajar(await entrar(), "datos");
+    const zip = await JSZip.loadAsync(bytes);
+    assert.ok((await zip.file("textos/articulo-de-pago.md")!.async("string")).includes(SECRETO));
+    const fuera = ["EventoSeguridad", "RateLimitDb", "SesionAdmin"];
+    const tablas = Object.keys((JSON.parse(await zip.file("indice.json")!.async("string")) as { filas: object }).filas);
+    assert.deepEqual([...tablas, ...fuera].sort(), Prisma.dmmf.datamodel.models.map((m) => m.name).sort());
+    for (const t of fuera) assert.equal(zip.file(`tablas/${t}.json`), null);
+
+    const otra = await crearBase("pruebas_restauracion");
+    try {
+      await restaurar(otra, bytes);
+      await assert.rejects(restaurar(otra, bytes), /no está vacía/);
+      for (const t of tablas) {
+        const leer = (c: PrismaClient) => c.$queryRawUnsafe<{ fila: string }[]>(`SELECT t::text AS fila FROM "${t}" t ORDER BY 1`);
+        assert.deepEqual(await leer(otra), await leer(db), `la tabla ${t} no quedó igual`);
+      }
+    } finally {
+      await borrarBase(otra, "pruebas_restauracion");
+    }
+  });
+
+  test("los almacenes bajan completos, con sus carpetas", async () => {
+    const admin = await entrar();
+    for (const [parte, bucket] of [["libros", "libros"], ["comics", "comics"], ["tableros", "datos"]]) {
+      const zip = await JSZip.loadAsync(await bajar(admin, parte), { checkCRC32: true });
+      const esperados = servicios.archivos[bucket];
+      assert.deepEqual(Object.values(zip.files).filter((f) => !f.dir).map((f) => f.name).sort(), Object.keys(esperados).sort());
+      for (const [ruta, datos] of Object.entries(esperados)) assert.deepEqual(await zip.file(ruta)!.async("nodebuffer"), datos);
+    }
+  });
+
+  test("si un archivo no se puede leer, la descarga falla: nunca entrega un respaldo incompleto como bueno", async () => {
+    servicios.archivoIlegible = "tira/2.png";
+    await assert.rejects(async () => {
+      const r = await (await entrar()).pedir("/api/admin/respaldo?parte=comics");
+      if (r.status !== 200) throw new Error("falló antes de empezar");
+      await r.arrayBuffer();
+    });
+  });
+
+  test("una parte desconocida se rechaza", async () => {
+    assert.equal((await (await entrar()).pedir("/api/admin/respaldo?parte=__proto__")).status, 400);
+  });
+});
+
+test("ninguna prueba salió a Internet ni al PayPal real", async () => {
+  await esperar(() => false, 200);
+  assert.equal(servicios.llamadasPaypalReal, 0);
+  assert.doesNotMatch(registroDelSitio(), /salida a Internet bloqueada/);
+});

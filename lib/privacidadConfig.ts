@@ -8,7 +8,7 @@
  * (la carga de la prueba del consentimiento recae en quien trata los datos).
  * Súbela cada vez que cambie algo sustancial en /privacidad.
  */
-export const AVISO_VERSION = "2026-12-17";
+export const AVISO_VERSION = "2026-12-22";
 
 /** Días que se conserva un aporte del asistente. Debe coincidir con RETENCION_APORTES_DIAS del Worker. */
 export const RETENCION_APORTES_DIAS = 180;

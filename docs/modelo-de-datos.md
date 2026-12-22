@@ -38,7 +38,7 @@ Mapa de mantenimiento de la base de datos. La **fuente de verdad del modelo** es
 |---|---|---|
 | `Comentario` | Comentarios públicos en los textos, con moderación. Solo guardan el nombre que la persona escribe. | `app/api/admin/comentarios/[id]/route.ts`, `app/api/admin/comentarios/responder/route.ts`, `app/api/admin/metricas/route.ts`, `app/api/comentarios/route.ts` |
 | `Reaccion` | Reacciones a los textos, con un identificador aleatorio del navegador (no dice quién es). | `app/api/reacciones/route.ts` |
-| `VistaPublicacion` | Visitas a textos: país, tipo de dispositivo y una huella de IP que se borra a los 2 días. | `app/api/admin/metricas/route.ts`, `app/api/admin/resumen/route.ts`, `app/api/track/route.ts`, `lib/security.ts` |
+| `VistaPublicacion` | Visitas a textos: país, tipo de dispositivo, si hubo señales de una persona (`conActividad`; vacío en las anteriores al 22-12-2026) y una huella de IP que se borra a los 2 días. | `app/api/admin/metricas/route.ts`, `app/api/admin/resumen/route.ts`, `app/api/track/route.ts`, `lib/security.ts` |
 | `VistaRecurso` | Visitas a recursos: país, dispositivo y huella de IP temporal. | `app/api/admin/metricas/route.ts`, `app/api/track/route.ts`, `lib/security.ts` |
 | `VistaComic` | Visitas a cómics: país, dispositivo y huella de IP temporal. | `app/api/admin/metricas/route.ts`, `app/api/track/route.ts`, `lib/security.ts` |
 | `DescargaPdf` | Descargas del PDF de un texto (solo país). | `app/api/admin/metricas/route.ts`, `app/api/track/pdf/route.ts` |

@@ -14,6 +14,7 @@ import type { ComentarioArbol } from "@/app/api/comentarios/route";
 import { isAdminAuthorized } from "@/lib/adminAuth";
 import { tieneAccesoComprado } from "@/lib/accesoContenido";
 import MuroPago from "@/components/MuroPago";
+import SubscriptionForm from "@/components/SubscriptionForm";
 import BotonesCompartir from "@/components/BotonesCompartir";
 import JsonLd from "@/components/JsonLd";
 import { BASE_URL, breadcrumbJsonLd, canonicalUrl, ogImagenes, recortarDescripcion, SITE_NAME } from "@/lib/seo";
@@ -427,6 +428,16 @@ export default async function PublicacionPage({ params, searchParams }: Props) {
                   )}
                 </nav>
               )}
+
+              <section aria-labelledby="titulo-boletin" className="mb-12 rounded-lg border border-zinc-300 bg-white p-5 sm:p-6">
+                <h2 id="titulo-boletin" className="font-serif text-xl font-semibold text-zinc-900 text-balance">
+                  ¿Te aviso cuando publique el siguiente?
+                </h2>
+                <p className="mt-1 mb-4 text-zinc-700 text-pretty">
+                  Un correo cuando publico un texto o un capítulo nuevo.
+                </p>
+                <SubscriptionForm variant="hero" tituloId="titulo-boletin" />
+              </section>
 
               <div className="mb-10">
                 <BotonesCompartir titulo={publicacion.titulo} path={`/publicaciones/${slug}`} />

@@ -311,3 +311,34 @@ las más instructivas.
 ### 31. En la portada, cada serie ocupa un solo lugar en lo más reciente
 - **Contexto:** al publicar un libro por capítulos, los seis lugares eran del mismo libro.
 - **Decisión:** de cada serie entra solo su texto más nuevo. El orden sigue siendo por fecha.
+
+### 32. Pruebas contra el sitio compilado, con servicios de mentira
+- **Contexto:** el cobro y el acceso no tenían pruebas, y un error ahí cuesta dinero o regala contenido.
+- **Decisión:** `npm test` arranca el sitio ya compilado y le habla por HTTP, como un navegador: pasa por `proxy.ts`,
+  las rutas y las páginas. La base es local, en un esquema que se crea y se borra solo. PayPal, Resend y el
+  almacén son de mentira y cualquier otra salida a Internet se bloquea (`pruebas/sin-internet.cjs`).
+- **Por qué no pruebas unitarias con imitaciones:** los fallos que ya hubo (cookies al renderizar, un aviso que no
+  completa el pedido, una vista de impresión sin muro) estaban en cómo se unen las piezas.
+- **Consecuencia:** hay que compilar antes. El flujo `pruebas` de GitHub lo corre en cada cambio. Una ruta nueva
+  en `app/api/admin` entra sola en la prueba que exige sesión.
+
+### 33. Sin vistas previas de Vercel en las ramas de trabajo
+- **Contexto:** cada subida a una rama creaba un despliegue que nadie podía usar (no tienen base de datos) y
+  gastaba la cuota de almacenamiento de funciones.
+- **Decisión:** `vercel.json` apaga los despliegues de `claude/**` y `dependabot/**` y declara `main` encendida. No se
+  usa un comodín que abarque todo, para que ningún cambio de reglas pueda dejar fuera a `main`.
+- **Además:** Prisma empaqueta un solo motor para Vercel (`rhel-openssl-3.0.x`, el de Node 20 en adelante).
+
+### 34. Las visitas automáticas se separan, no se descartan
+- **Contexto:** muchos programas abren las páginas con un navegador normal y se contaban como lectores.
+- **Decisión:** la visita se cuenta igual que antes. Si la página estuvo a la vista 10 segundos y hubo ratón, dedo o
+  teclado, se marca `conActividad`. `/admin/metricas` muestra cuántas la tienen.
+- **Límite:** «sin actividad» no prueba que fuera un programa: también es quien entra y sale enseguida. Las visitas
+  anteriores a la medición quedan sin clasificar.
+
+### 35. Un respaldo que se puede restaurar, desde el panel
+- **Contexto:** el plan gratuito de la base no incluye respaldos.
+- **Decisión:** `/admin/configuracion` descarga los datos (todas las tablas del esquema, sin lista que mantener) y,
+  aparte, los archivos de cada almacén. La prueba lo restaura en una base vacía y compara fila por fila. Si un
+  archivo no se puede leer, la descarga falla en vez de entregar una copia incompleta.
+- **Fuera del respaldo:** sesiones, contadores de uso y eventos de seguridad (`TABLAS_SIN_RESPALDO`).

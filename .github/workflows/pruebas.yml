@@ -1,0 +1,64 @@
+# Tipos, compilación y pruebas del cobro, del acceso y del respaldo.
+#
+# Corre en cada cambio. No usa ningún secreto: la base es local y PayPal, Resend y el almacén son de
+# mentira (pruebas/entorno.ts), con la salida a Internet bloqueada dentro del servidor de pruebas.
+name: pruebas
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pruebas-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sitio:
+    name: Sitio
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: pruebas
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:pruebas@127.0.0.1:5432/postgres
+      DIRECT_URL: postgresql://postgres:pruebas@127.0.0.1:5432/postgres
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24.x"
+          cache: "npm"
+      - run: npm ci
+      - name: Crear las tablas
+        run: npx prisma db push --skip-generate
+      - name: Compilar (incluye tipos)
+        run: npm run build
+      - name: Pruebas
+        run: npm test
+
+  asistente:
+    name: Asistente (Worker)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24.x"
+      - name: Dependencias
+        run: npm ci --ignore-scripts && npm ci --ignore-scripts --prefix workers/sociologia
+      - name: Tipos
+        run: npx tsc --noEmit
+        working-directory: workers/sociologia
+      - name: Pruebas
+        run: for f in workers/sociologia/test/*.test.ts; do npx tsx "$f"; done

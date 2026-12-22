@@ -36,7 +36,7 @@ export const TABLAS: Record<string, InfoTabla> = {
   // ── Lectores ──
   Comentario: { area: "Lectores", descripcion: "Comentarios públicos en los textos, con moderación. Solo guardan el nombre que la persona escribe.", personales: true },
   Reaccion: { area: "Lectores", descripcion: "Reacciones a los textos, con un identificador aleatorio del navegador (no dice quién es)." },
-  VistaPublicacion: { area: "Lectores", descripcion: "Visitas a textos: país, tipo de dispositivo y una huella de IP que se borra a los 2 días.", personales: true },
+  VistaPublicacion: { area: "Lectores", descripcion: "Visitas a textos: país, tipo de dispositivo, si hubo señales de una persona y una huella de IP que se borra a los 2 días.", personales: true },
   VistaRecurso: { area: "Lectores", descripcion: "Visitas a recursos: país, dispositivo y huella de IP temporal.", personales: true },
   VistaComic: { area: "Lectores", descripcion: "Visitas a cómics: país, dispositivo y huella de IP temporal.", personales: true },
   DescargaPdf: { area: "Lectores", descripcion: "Descargas del PDF de un texto (solo país)." },

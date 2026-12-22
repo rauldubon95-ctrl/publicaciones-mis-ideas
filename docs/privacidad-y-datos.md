@@ -32,7 +32,7 @@ explica el diseño que lo respalda.
 
 | Dato | Para qué | Plazo |
 |---|---|---|
-| Huella de IP en vistas | no contar dos veces la misma visita | se borra a más tardar a los 2 días (el conteo por país/dispositivo queda) |
+| Huella de IP en vistas | no contar dos veces la misma visita | se borra a más tardar a los 2 días (queda el conteo por país, dispositivo y si hubo actividad, sin identificar a nadie) |
 | Huella de IP/correo en límites de uso | frenar abusos | se borra en 1–2 días |
 | Eventos de seguridad (huella de IP) | detectar abusos | ~30 días |
 | Huella de IP en solicitudes de cotización | detectar abusos | ~30 días |
