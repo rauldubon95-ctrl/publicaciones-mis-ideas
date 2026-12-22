@@ -1,3 +1,5 @@
+import FOTOS_RECURSOS from "./lib/fotosRecursos.json" with { type: "json" };
+
 /** @type {import('next').NextConfig} */
 
 const SUPABASE_HOST = process.env.NEXT_PUBLIC_SUPABASE_URL
@@ -33,10 +35,25 @@ const nextConfig = {
         source: "/(.*)",
         headers: securityHeaders,
       },
+      // Tipografías y librería de los recursos (lib/adaptarRecurso.ts). El recurso no tiene origen
+      // propio, así que el navegador exige este permiso para leerlas. Son archivos públicos.
+      {
+        source: "/estaticos/:ruta*",
+        headers: [
+          { key: "Access-Control-Allow-Origin", value: "*" },
+          { key: "Cache-Control", value: "public, max-age=86400" },
+        ],
+      },
+      // El nombre lleva la huella del contenido: pueden guardarse un año.
+      {
+        source: "/estaticos/fuentes/:archivo(.*\\.woff2)",
+        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+      },
     ];
   },
 
   productionBrowserSourceMaps: false,
+  poweredByHeader: false,
 
   // exceljs es solo-Node y arrastra `unzipper`, cuyo código hace un require
   // opcional de '@aws-sdk/client-s3' (solo para abrir ZIP desde S3). Si
@@ -53,6 +70,14 @@ const nextConfig = {
         hostname: SUPABASE_HOST,
         pathname: "/storage/v1/object/public/**",
       },
+      // Solo las fotos que usan los recursos, una por una: con un comodín, cualquiera podría
+      // gastar el optimizador de imágenes del sitio. Las pide el servidor, no quien lee.
+      ...FOTOS_RECURSOS.map((id) => ({
+        protocol: "https",
+        hostname: "images.unsplash.com",
+        pathname: `/${id}`,
+        search: "?w=1200&q=80&fm=jpg",
+      })),
     ],
   },
 };

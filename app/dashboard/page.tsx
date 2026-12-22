@@ -39,7 +39,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       <header className="mb-10">
         <h1 className="text-3xl font-serif font-semibold text-zinc-900 mb-2">Dashboard de datos</h1>
         <p className="text-zinc-500 text-sm leading-relaxed">
-          Plantillas y conjuntos de datos para consulta y descarga. Los archivos son de solo lectura — descargalos si querés trabajar con ellos.
+          Plantillas y conjuntos de datos para consulta y descarga. Los archivos son de solo lectura — descárgalos si quieres trabajar con ellos.
         </p>
       </header>
 

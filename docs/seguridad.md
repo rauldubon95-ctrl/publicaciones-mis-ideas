@@ -70,12 +70,18 @@ un proyecto desarrollado con asistencia de IA. Para reportar un problema, ver
 - Flujos de CI con permisos mínimos y sin `pull_request_target`: un PR externo no obtiene
   secretos.
 
+### Archivos de pago
+- El servidor entrega los archivos después de comprobar la compra, y lo que debe leer un servicio externo va con
+  un enlace firmado que caduca (decisión 30).
+
 ### Contenido interactivo (recursos HTML)
 - El HTML con scripts propios se sirve con la directiva CSP `sandbox` **sin** permiso de
   mismo origen: el documento recibe un origen opaco, de modo que sus scripts no pueden
   leer el sitio, usar sus cookies ni llamar a sus rutas con la sesión de quien lo mira.
   Protege tanto dentro del `<iframe>` como al abrir la URL directamente. Sí puede abrir enlaces en otra
   pestaña y descargar archivos que él mismo genera (decisión 13).
+- Tampoco alcanza a terceros ni a la API del sitio: su política solo admite las carpetas con las copias
+  propias de tipografías y librerías (decisión 29).
 - Se verificó con un recurso de prueba que intenta atacar al sitio, contrastado con un
   *control* que reproduce la configuración anterior (donde el ataque sí funcionaba).
 

@@ -230,7 +230,7 @@ export default function TableroPage() {
               </div>
               {preview.totalRows > 500 && (
                 <p className="text-xs text-zinc-500 mt-2 text-center">
-                  Se muestran las primeras 500 filas. Descargá el archivo para ver el conjunto completo.
+                  Se muestran las primeras 500 filas. Descarga el archivo para ver el conjunto completo.
                 </p>
               )}
             </div>

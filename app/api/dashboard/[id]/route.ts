@@ -2,8 +2,12 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { isAdminAuthorized } from "@/lib/adminAuth";
 import { tieneAccesoDashboard } from "@/lib/accesoDashboard";
+import { enlaceTemporal, BUCKET_DATOS } from "@/lib/supabase-admin";
 
 export const dynamic = "force-dynamic";
+
+// El visor de Office descarga el archivo al abrirse; una hora sobra y el enlace no sirve después.
+const VIGENCIA_VISOR_S = 60 * 60;
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -43,8 +47,10 @@ export async function GET(_req: NextRequest, { params }: Params) {
       });
     }
 
-    return NextResponse.json({ ...tablero, esAdmin: admin });
+    return NextResponse.json({ ...tablero, archivoUrl: await enlaceVisor(tablero.archivoUrl), esAdmin: admin });
   }
 
-  return NextResponse.json(tablero);
+  return NextResponse.json({ ...tablero, archivoUrl: await enlaceVisor(tablero.archivoUrl) });
 }
+
+const enlaceVisor = (url: string) => enlaceTemporal(BUCKET_DATOS, url, VIGENCIA_VISOR_S).catch(() => null);
