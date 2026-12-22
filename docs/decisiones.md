@@ -255,5 +255,11 @@ las más instructivas.
   de tamaño.
 - **Consecuencia:** el aislamiento se conserva y el avance de la gratuita continúa en la completa, en el mismo
   navegador. Si el recurso de pago no existe o no tiene precio, `/juego` dice que todavía no está a la venta.
-  Para actualizar la gratuita se reemplaza el archivo y se despliega; la completa se actualiza desde
-  `/admin/recursos`. Cambiarle el título al recurso no cambia su slug, pero crearlo con otro título sí.
+  Para actualizar la gratuita se reemplaza el archivo y se despliega; la completa se publica y se actualiza
+  desde `/admin/juego`.
+- **`/admin/juego` (22-12-2026):** antes había que crear el recurso a mano con un título exacto y acordarse de
+  marcarlo como de pago; un descuido lo dejaba gratis. Ahora la persona solo elige el archivo y escribe el
+  precio. El servidor pone título, slug, «de pago» y «publicado», y rechaza precios menores de 1 USD.
+  `lib/juegoCompleto.ts` reconoce la edición por lo que el propio archivo declara (`edicion.id` y que traiga
+  todos los lugares de su Atlas), sin copiar aquí contenido de pago. Las rutas de `/admin/recursos` tampoco
+  aceptan crear ese recurso ni dejarlo gratis. Al actualizar no se tocan título ni descripción.
