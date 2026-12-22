@@ -28,7 +28,7 @@ const VENTANA_MS = 4 * 60 * 60 * 1000;
 export async function POST(req: NextRequest) {
   const ip = getIp(req);
 
-  let body: { tipo?: string; contenidoId?: string; actividad?: boolean };
+  let body: { tipo?: string; contenidoId?: string; actividad?: boolean; vista?: string };
   try {
     body = await req.json();
   } catch {
@@ -58,33 +58,37 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: false }, { status: 400 });
     }
 
-    const pais = req.headers.get("x-vercel-ip-country") ?? null;
-    const ua = req.headers.get("user-agent") ?? "";
-    const dispositivo = detectarDispositivo(ua);
-    const ipHash = await hashIp(ip, contenidoId);
-    const hace4h = new Date(Date.now() - VENTANA_MS);
-
-    // Segunda llamada de TrackView: alguien leyó. Marca la visita ya contada; nunca crea otra.
+    // Segunda llamada de TrackView: alguien leyó. Marca la visita ya contada; nunca crea otra. Se busca por su
+    // identificador y no por la dirección: en un teléfono la dirección puede cambiar en esos segundos.
     if (esActividad) {
-      if (tipo === "publicacion") {
+      const { vista } = body;
+      if (tipo === "publicacion" && typeof vista === "string" && SAFE_ID_RE.test(vista)) {
         await prisma.vistaPublicacion.updateMany({
-          where: { publicacionId: contenidoId, ipHash, creadoAt: { gte: hace4h } },
+          where: { id: vista, publicacionId: contenidoId, creadoAt: { gte: new Date(Date.now() - VENTANA_MS) } },
           data: { conActividad: true },
         });
       }
       return NextResponse.json({ ok: true });
     }
 
+    const pais = req.headers.get("x-vercel-ip-country") ?? null;
+    const ua = req.headers.get("user-agent") ?? "";
+    const dispositivo = detectarDispositivo(ua);
+    const ipHash = await hashIp(ip, contenidoId);
+    const hace4h = new Date(Date.now() - VENTANA_MS);
+
     if (tipo === "publicacion") {
       const yaVisto = await prisma.vistaPublicacion.findFirst({
         where: { publicacionId: contenidoId, ipHash, creadoAt: { gte: hace4h } },
         select: { id: true },
       });
-      if (!yaVisto) {
-        await prisma.vistaPublicacion.create({
+      const vista =
+        yaVisto ??
+        (await prisma.vistaPublicacion.create({
           data: { publicacionId: contenidoId, pais, dispositivo, ipHash, conActividad: false },
-        });
-      }
+          select: { id: true },
+        }));
+      return NextResponse.json({ ok: true, vista: vista.id });
     } else if (tipo === "recurso") {
       const yaVisto = await prisma.vistaRecurso.findFirst({
         where: { recursoId: contenidoId, ipHash, creadoAt: { gte: hace4h } },

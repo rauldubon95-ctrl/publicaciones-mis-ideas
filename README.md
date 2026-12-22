@@ -97,6 +97,7 @@ Compuertas de calidad antes de proponer un cambio:
 npx tsc --noEmit
 (cd workers/sociologia && npx tsc --noEmit)
 npm run build
+npm test                       # cobro, acceso y respaldo, contra una base local
 ```
 
 > Las funciones de pago, correo y el asistente de IA necesitan credenciales de esos

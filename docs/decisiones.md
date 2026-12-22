@@ -332,7 +332,8 @@ las más instructivas.
 ### 34. Las visitas automáticas se separan, no se descartan
 - **Contexto:** muchos programas abren las páginas con un navegador normal y se contaban como lectores.
 - **Decisión:** la visita se cuenta igual que antes. Si la página estuvo a la vista 10 segundos y hubo ratón, dedo o
-  teclado, se marca `conActividad`. `/admin/metricas` muestra cuántas la tienen.
+  teclado, se marca `conActividad`. La marca lleva el identificador de la visita, no la dirección, que en un teléfono
+  puede cambiar entre una llamada y otra. `/admin/metricas` muestra cuántas la tienen.
 - **Límite:** «sin actividad» no prueba que fuera un programa: también es quien entra y sale enseguida. Las visitas
   anteriores a la medición quedan sin clasificar.
 

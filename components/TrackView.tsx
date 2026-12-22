@@ -1,5 +1,5 @@
 "use client";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 
 type TipoContenido = "publicacion" | "recurso" | "comic";
 
@@ -19,18 +19,30 @@ export default function TrackView({
 }) {
   const tipoFinal = tipo ?? "publicacion";
   const idFinal = contenidoId ?? publicacionId ?? "";
+  // Identificador de esta visita, que devuelve el servidor. Solo vive en memoria mientras la página está abierta.
+  const vista = useRef<string | null>(null);
 
   useEffect(() => {
     if (!idFinal) return;
+    let vigente = true;
+    vista.current = null;
     fetch("/api/track", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ tipo: tipoFinal, contenidoId: idFinal }),
-    }).catch((err) => {
-      if (process.env.NODE_ENV === "development") {
-        console.error("[TrackView] error al registrar vista:", err);
-      }
-    });
+    })
+      .then((r) => r.json())
+      .then((d: { vista?: string }) => {
+        if (vigente) vista.current = d.vista ?? null;
+      })
+      .catch((err) => {
+        if (process.env.NODE_ENV === "development") {
+          console.error("[TrackView] error al registrar vista:", err);
+        }
+      });
+    return () => {
+      vigente = false;
+    };
   }, [tipoFinal, idFinal]);
 
   // La visita se cuenta igual que siempre (arriba). Esto solo avisa, una vez, de que hubo señales de una
@@ -50,13 +62,13 @@ export default function TrackView({
     };
     const quitarGestos = () => GESTOS.forEach((g) => window.removeEventListener(g, alGesto));
     const revisar = () => {
-      if (enviado || !huboGesto || segundos < SEGUNDOS_A_LA_VISTA) return;
+      if (enviado || !huboGesto || !vista.current || segundos < SEGUNDOS_A_LA_VISTA) return;
       enviado = true;
       clearInterval(reloj);
       fetch("/api/track", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ tipo: tipoFinal, contenidoId: idFinal, actividad: true }),
+        body: JSON.stringify({ tipo: tipoFinal, contenidoId: idFinal, vista: vista.current, actividad: true }),
         keepalive: true,
       }).catch(() => {});
     };

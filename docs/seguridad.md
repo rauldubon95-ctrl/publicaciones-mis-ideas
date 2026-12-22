@@ -67,6 +67,8 @@ un proyecto desarrollado con asistencia de IA. Para reportar un problema, ver
   publicada) y un *gate* en CI que falla ante avisos de severidad alta o crítica.
 - Versiones inseguras transitivas se fijan con `overrides` mientras el paquete padre no
   las actualiza. Ver [`operacion/playbook-actualizacion-dependencias.md`](operacion/playbook-actualizacion-dependencias.md).
+- El flujo `pruebas` compila el sitio y recorre cobro, acceso y administración en cada cambio, sin secretos y sin
+  salida a servicios reales.
 - Flujos de CI con permisos mínimos y sin `pull_request_target`: un PR externo no obtiene
   secretos.
 

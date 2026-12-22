@@ -336,17 +336,21 @@ describe("Administración", () => {
 describe("Visitas", () => {
   test("cuenta la visita una vez y marca aparte las que tienen actividad", async () => {
     const quien = visitante();
-    const contar = (extra = {}) => quien.pedir("/api/track", { json: { tipo: "publicacion", contenidoId: "art-libre", ...extra } });
+    const contar = async (extra = {}, desde = quien) =>
+      (await (await desde.pedir("/api/track", { json: { tipo: "publicacion", contenidoId: "art-libre", ...extra } })).json()) as { ok: boolean; vista?: string };
     const filas = () => db.vistaPublicacion.findMany({ where: { publicacionId: "art-libre" }, select: { conActividad: true } });
-    await contar({ actividad: true });
+    await contar({ actividad: true, vista: "no-existe" });
     assert.deepEqual(await filas(), [], "la señal de actividad no crea visitas");
-    await contar();
-    await contar();
-    assert.deepEqual(await filas(), [{ conActividad: false }]);
+    const { vista } = await contar();
+    assert.ok(vista);
+    assert.equal((await contar()).vista, vista, "recargar no crea otra visita");
     await contar({ actividad: true });
+    await contar({ actividad: true, vista, contenidoId: "art-pago" });
+    assert.deepEqual(await filas(), [{ conActividad: false }], "sin el identificador de esa visita no marca nada");
+    await contar({ actividad: true, vista }, visitante());
     await contar();
-    assert.deepEqual(await filas(), [{ conActividad: true }]);
-    await visitante().pedir("/api/track", { json: { tipo: "publicacion", contenidoId: "art-libre" } });
+    assert.deepEqual(await filas(), [{ conActividad: true }], "la marca llega aunque cambie la dirección");
+    await contar({}, visitante());
 
     const metricas = (await (await (await entrar()).pedir("/api/admin/metricas")).json()) as { resumen: Record<string, unknown> };
     assert.deepEqual(metricas.resumen.lectura, { medidas: 2, conActividad: 1 });
