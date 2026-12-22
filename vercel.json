@@ -3,6 +3,13 @@
   "installCommand": "npm ci",
   "framework": "nextjs",
   "regions": ["iad1"],
+  "git": {
+    "deploymentEnabled": {
+      "main": true,
+      "claude/**": false,
+      "dependabot/**": false
+    }
+  },
   "crons": [
     { "path": "/api/cron/health-check", "schedule": "0 12 * * *" }
   ]
