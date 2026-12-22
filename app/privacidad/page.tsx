@@ -9,7 +9,7 @@ const CONTACTO = process.env.ADMIN_EMAIL ?? "raul.dubon95@gmail.com";
 // (PRIVACIDAD_DOMICILIO / PRIVACIDAD_TELEFONO); si no están, simplemente no se muestran.
 const DOMICILIO = process.env.PRIVACIDAD_DOMICILIO?.trim() || null;
 const TELEFONO = process.env.PRIVACIDAD_TELEFONO?.trim() || null;
-const ACTUALIZADO = "17 de diciembre de 2026";
+const ACTUALIZADO = "22 de diciembre de 2026";
 
 export const metadata: Metadata = {
   title: "Aviso de privacidad",
@@ -94,8 +94,9 @@ export default function PrivacidadPage() {
             al mismo texto. No dice quién eres.
           </li>
           <li>
-            <strong>Visitas.</strong> País aproximado, tipo de dispositivo y una huella de tu IP (ver abajo). Sirven para
-            estadísticas y para no contar dos veces la misma visita. La huella de IP se borra <strong>como máximo a los 2 días</strong>;
+            <strong>Visitas.</strong> País aproximado, tipo de dispositivo, si hubo actividad en la página (sí o no, para
+            distinguir personas de programas automáticos) y una huella de tu IP (ver abajo). Sirven para estadísticas y para no
+            contar dos veces la misma visita. La huella de IP se borra <strong>como máximo a los 2 días</strong>;
             las estadísticas que quedan no te identifican.
           </li>
           <li>

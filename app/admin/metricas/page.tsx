@@ -14,11 +14,13 @@ interface Resumen {
   totalPublicaciones: number; publicacionesPublicadas: number;
   totalComentarios: number; vistasUltimos7: number;
   totalVistasComics: number; totalVistasRecursos: number;
+  /** Últimos 30 días. `medidas` deja fuera las visitas anteriores a la medición. */
+  lectura: { medidas: number; conActividad: number };
 }
 interface DatoDia      { dia: string; total: number }
 interface DatoMes      { mes: string; total: number }
 interface TopArticulo  { titulo: string; slug: string; vistas: number; descargas: number }
-interface DatoPais     { pais: string; total: number }
+interface DatoPais     { pais: string; total: number; medidas?: number; conActividad?: number }
 interface DatoDispositivo { dispositivo: string; total: number }
 
 interface SupabaseStats {
@@ -226,7 +228,7 @@ function SeguimientoUso({ visitasPorMes }: { visitasPorMes: DatoMes[] }) {
       <div className="border border-zinc-200 bg-zinc-50 rounded-sm p-4 text-sm text-zinc-700 space-y-3">
         <p>
           <strong>Estas visitas no son lo que Vercel mide.</strong> Aquí se cuenta una visita por persona cada pocas horas y
-          se dejan fuera los bots. Vercel, en cambio, no cobra por visitas sino por <em>uso</em>: datos transferidos,
+          se dejan fuera los bots que se identifican como tales. Vercel, en cambio, no cobra por visitas sino por <em>uso</em>: datos transferidos,
           peticiones y tiempo de las funciones, que incluyen bots, imágenes y archivos. Por eso no se puede calcular desde
           aquí «cuánto falta» para pagar.
         </p>
@@ -349,6 +351,37 @@ export default function MetricasPage() {
           sub="artículos + secciones activas"
         />
       </div>
+
+      {/* Personas y programas */}
+      <section aria-labelledby="h-lectura" className="bg-white border border-zinc-200 p-6 mb-6">
+        <h2 id="h-lectura" className="text-xs font-semibold text-zinc-500 uppercase tracking-widest mb-4">
+          ¿Personas o programas? — últimos 30 días
+        </h2>
+        {resumen.lectura.medidas === 0 ? (
+          <p className="text-sm text-zinc-600">
+            Todavía no hay visitas medidas. La medición empezó el 22 de diciembre de 2026; las visitas anteriores no se
+            pueden clasificar.
+          </p>
+        ) : (
+          <>
+            <p className="text-sm text-zinc-700">
+              <strong className="font-serif text-2xl text-zinc-900 tabular-nums">
+                {resumen.lectura.conActividad.toLocaleString()}
+              </strong>{" "}
+              de {resumen.lectura.medidas.toLocaleString()} visitas a textos ({pct(resumen.lectura.conActividad, resumen.lectura.medidas)}%)
+              tuvieron señales de una persona.
+            </p>
+            <div className="mt-3 h-1.5 bg-zinc-100 rounded-full overflow-hidden" aria-hidden="true">
+              <div className="h-full bg-emerald-600 rounded-full" style={{ width: `${pct(resumen.lectura.conActividad, resumen.lectura.medidas)}%` }} />
+            </div>
+          </>
+        )}
+        <p className="mt-3 text-xs text-zinc-500 max-w-2xl">
+          Señales de una persona: la página estuvo a la vista al menos 10 segundos y alguien movió el ratón, tocó la
+          pantalla o usó el teclado. El resto solo abrió la página: suelen ser programas automáticos, pero también quien
+          entra y sale enseguida. Los demás números de esta pantalla siguen contando todas las visitas.
+        </p>
+      </section>
 
       {/* Gráfico de tendencia */}
       <div className="bg-white border border-zinc-200 p-6 mb-6">
@@ -485,6 +518,11 @@ export default function MetricasPage() {
                     <div className="h-1.5 bg-zinc-100 rounded-full overflow-hidden">
                       <div className="h-full bg-brand-700 rounded-full" style={{ width: `${porcentaje}%` }} />
                     </div>
+                    {(p.medidas ?? 0) > 0 && (
+                      <p className="mt-1 text-xs text-zinc-500">
+                        Con señales de una persona: {p.conActividad} de {p.medidas} medidas
+                      </p>
+                    )}
                   </div>
                 );
               })}

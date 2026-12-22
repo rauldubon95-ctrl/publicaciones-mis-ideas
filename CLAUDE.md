@@ -43,10 +43,12 @@ app/            páginas y rutas de API (App Router)
 components/     interfaz
 lib/            lógica de dominio: acceso por tipo de contenido, series, SEO, pagos, correo, D1
 prisma/         esquema (fuente de verdad del modelo)
+pruebas/        pruebas del cobro, el acceso y el respaldo (contra el sitio compilado)
+scripts/        restauración de un respaldo
 migrations/sql/ migraciones versionadas (se aplican ANTES de desplegar el código que las usa)
 workers/sociologia/   Worker de IA
 docs/           arquitectura, decisiones, seguridad, proceso, diseños y playbooks
-.github/        CI (auditoría de dependencias, revisión asistida) y Dependabot
+.github/        CI (tipos, compilación y pruebas; auditoría de dependencias; revisión asistida) y Dependabot
 .agents/ .claude/skills/   skill de buenas prácticas web instalada (terceros, Apache-2.0)
 ```
 
@@ -83,6 +85,10 @@ fallo del código.
    previas de Vercel no tienen base de datos: usa PostgreSQL local, `prisma db push` y
    contenido público copiado.
 5. **Actualiza la documentación** al cerrar la sesión.
+5a. **`npm test` antes de publicar** (después de `npm run build`): recorre cobro, acceso, administración y respaldo contra
+    una base local; se niega a correr si `DATABASE_URL` no es local. Si cambias una regla de cobro o de acceso, cambia
+    su prueba en `pruebas/sitio.test.ts`. Vercel no despliega las ramas `claude/**` ni `dependabot/**`: la revisión es el
+    flujo `pruebas` de GitHub.
 
 ### Seguridad y datos
 6. **El precio y los permisos se deciden en el servidor**, nunca con datos del cliente.
@@ -207,7 +213,9 @@ fallo del código.
 35. **Variable de entorno nueva → entrada en `lib/configEstado.ts`** (con `etiqueta`, `paraQue`, `siFalta`);
     **modelo nuevo → entrada en `lib/tablasInfo.ts`** y en [`docs/modelo-de-datos.md`](docs/modelo-de-datos.md).
     `/admin/configuracion` («Estado del sitio») marca lo que falte. Todo dato con plazo de conservación entra
-    en `limpiarDatosVencidos()` (hoy: correos sin confirmar 30 días, sesiones vencidas 7, webhooks 90).
+    en `limpiarDatosVencidos()` (hoy: correos sin confirmar 30 días, sesiones vencidas 7, webhooks 90). El respaldo
+    (`lib/respaldo.ts`) toma las tablas del esquema: un modelo nuevo entra solo; si no debe copiarse, va en
+    `TABLAS_SIN_RESPALDO`. Un almacén nuevo se añade a `PARTES`.
 36. **El panel no calcula «cuánto falta para pagar Vercel».** Vercel cobra por uso (datos, peticiones,
     funciones), no por visitas; ese dato solo está en su cuenta. No reintroduzcas porcentajes ni precios
     fijos de planes ajenos: cambian y se quedan desactualizados. Revisión mensual:
@@ -238,6 +246,7 @@ git log --oneline -10 && git status
 npx tsc --noEmit                                   # tipos del sitio
 cd workers/sociologia && npx tsc --noEmit          # tipos del Worker
 npm run build                                      # compilación (necesita DATABASE_URL local)
+npm test                                           # pruebas (después de compilar; solo base local)
 npx prisma validate                                # esquema
 ```
 

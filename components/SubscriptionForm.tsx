@@ -5,7 +5,14 @@ import { useState } from "react";
 type Estado = "idle" | "enviando" | "ok" | "error";
 type Variant = "default" | "dark" | "hero";
 
-export default function SubscriptionForm({ variant = "default" }: { variant?: Variant } = {}) {
+export default function SubscriptionForm({
+  variant = "default",
+  tituloId,
+}: {
+  variant?: Variant;
+  /** id del título que acompaña al formulario: le da nombre cuando la página tiene varios. */
+  tituloId?: string;
+} = {}) {
   const [email, setEmail] = useState("");
   const [nombre, setNombre] = useState("");
   const [estado, setEstado] = useState<Estado>("idle");
@@ -80,7 +87,7 @@ export default function SubscriptionForm({ variant = "default" }: { variant?: Va
   // Hero variant: solo email + botón en fila. Sin nombre.
   if (esHero) {
     return (
-      <form onSubmit={handleSubmit} className="w-full max-w-md">
+      <form onSubmit={handleSubmit} aria-labelledby={tituloId} className="w-full max-w-md">
         <input
           type="text"
           name="website"
@@ -132,7 +139,7 @@ export default function SubscriptionForm({ variant = "default" }: { variant?: Va
 
   // Default y dark: nombre opcional + email + botón, apilados
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-2">
+    <form onSubmit={handleSubmit} aria-labelledby={tituloId} className="flex flex-col gap-2">
       <input
         type="text"
         name="website"

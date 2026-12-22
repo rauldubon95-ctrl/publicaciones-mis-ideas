@@ -1,6 +1,7 @@
 generator client {
   provider      = "prisma-client-js"
-  binaryTargets = ["native", "rhel-openssl-1.0.x", "rhel-openssl-3.0.x"]
+  // Vercel con Node 20 o superior usa rhel-openssl-3.0.x. Cada motor de más pesa ~20 MB en cada función.
+  binaryTargets = ["native", "rhel-openssl-3.0.x"]
 }
 
 datasource db {
@@ -144,6 +145,9 @@ model VistaPublicacion {
   pais          String?
   dispositivo   String?
   ipHash        String?
+  // true = hubo señales de una persona (10 s a la vista y ratón, dedo o teclado); false = solo se abrió;
+  // null = visita anterior a esta medición.
+  conActividad  Boolean?
   creadoAt      DateTime    @default(now())
 
   @@index([publicacionId])

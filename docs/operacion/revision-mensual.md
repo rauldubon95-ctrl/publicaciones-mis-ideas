@@ -21,7 +21,7 @@ miró que suponer que está bien.
 - [ ] **Vercel → plan**: confirma en sus términos si el plan gratuito permite el uso comercial de un
       sitio que cobra por libros y servicios.
 - [ ] **Supabase**: ancho de banda del mes (el sitio no lo mide) y avisos del proyecto. En el plan
-      gratuito, comprueba qué respaldos ofrece y haz una exportación propia cada cierto tiempo.
+      gratuito, no hay respaldos automáticos: usa el paso de la sección 3.
 - [ ] **Resend**: entregas y rebotes del mes; el tope diario y mensual de tu plan frente a tus
       suscriptores activos (un aviso envía un correo a cada uno).
 - [ ] **PayPal → desarrolladores → Webhooks**: la dirección del sitio registrada y sin entregas
@@ -30,6 +30,8 @@ miró que suponer que está bien.
 
 ## 3. Datos
 
+- [ ] **Respaldo**: en `/admin/configuracion`, sección 5, descarga «Textos y datos» y guárdalo en un lugar privado.
+      Los archivos (libros, cómics, tableros), solo si agregaste alguno. Detalle en [`respaldo.md`](respaldo.md).
 - [ ] Textos recientes con **título limpio** (sin prefijos de archivo como «Articulo …» ni espacios
       al inicio) y sin duplicados: el título sale tal cual en el correo a suscriptores.
 - [ ] Compras «pendientes» antiguas: son pagos que nunca se completaron; decide cuánto tiempo

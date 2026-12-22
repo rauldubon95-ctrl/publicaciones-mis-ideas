@@ -76,11 +76,11 @@ git add -A && git commit -m "deps: sube <paquete> a <version>"
 # 6. Repetir 3–5 con la siguiente pieza.
 ```
 
-**7. Probar en Preview de Vercel.** Al hacer push de la rama, Vercel crea una URL de Preview. Abre y haz una **prueba de humo** (checklist abajo).
+**7. Correr las pruebas y revisar el sitio en local.** `npm test` recorre cobro, acceso y respaldo contra una base local. Al hacer push, GitHub repite tipos, compilación y pruebas (flujo `pruebas`). Después `npm start` y la **prueba de humo** (checklist abajo). Vercel ya no crea vistas previas de las ramas `claude/` y `dependabot/`: no tenían base de datos y gastaban la cuota.
 
 **8. Merge a `main` solo si todo está verde** (build + humo). Vercel/Cloudflare despliegan solos.
 
-### Checklist de humo (probar en Preview tras actualizar)
+### Checklist de humo (en local tras actualizar y en rauldubon.org tras publicar)
 
 - [ ] La home carga.
 - [ ] Un artículo abre bien (`/publicaciones/...`).
@@ -110,7 +110,7 @@ git add -A && git commit -m "deps: sube <paquete> a <version>"
 - ❌ `npm audit fix --force`
 - ❌ Actualizar todas las piezas de golpe
 - ❌ Actualizar sin correr `tsc` + `build`
-- ❌ Mergear a `main` sin pasar por Preview
+- ❌ Mergear a `main` con el flujo `pruebas` en rojo
 
 ---
 

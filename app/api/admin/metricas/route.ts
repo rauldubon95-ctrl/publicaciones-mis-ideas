@@ -67,6 +67,7 @@ const getMetricas = unstable_cache(
     descargasPorPais,
     vistasPorDispositivo,
     vistasUltimos7,
+    lectura,
     visitasPorMes,
     dbSize,
     storageStats,
@@ -102,8 +103,10 @@ const getMetricas = unstable_cache(
       GROUP BY p.id, p.titulo, p.slug
       ORDER BY vistas DESC LIMIT 5
     `,
-    prisma.$queryRaw<{ pais: string; total: number }[]>`
-      SELECT COALESCE(pais, 'Desconocido') AS pais, COUNT(*)::int AS total
+    prisma.$queryRaw<{ pais: string; total: number; medidas: number; conActividad: number }[]>`
+      SELECT COALESCE(pais, 'Desconocido') AS pais, COUNT(*)::int AS total,
+        COUNT("conActividad")::int AS medidas,
+        (COUNT(*) FILTER (WHERE "conActividad"))::int AS "conActividad"
       FROM "VistaPublicacion" WHERE "creadoAt" >= ${hace30}
       GROUP BY pais ORDER BY total DESC LIMIT 8
     `,
@@ -118,6 +121,13 @@ const getMetricas = unstable_cache(
       GROUP BY dispositivo ORDER BY total DESC
     `,
     prisma.vistaPublicacion.count({ where: { creadoAt: { gte: hace7 } } }),
+
+    // ¿Personas o programas? Solo cuentan las visitas medidas (las anteriores a la medición son NULL).
+    prisma.$queryRaw<{ medidas: number; conActividad: number }[]>`
+      SELECT COUNT("conActividad")::int AS medidas,
+        (COUNT(*) FILTER (WHERE "conActividad"))::int AS "conActividad"
+      FROM "VistaPublicacion" WHERE "creadoAt" >= ${hace30}
+    `.then((r) => r[0] ?? { medidas: 0, conActividad: 0 }),
 
     // Visitas a textos por mes (6 meses, el actual incluido), para ver hacia dónde crece el tráfico.
     prisma.$queryRaw<{ mes: string; total: number }[]>`
@@ -157,6 +167,7 @@ const getMetricas = unstable_cache(
       totalPublicaciones, publicacionesPublicadas,
       totalComentarios, vistasUltimos7,
       totalVistasComics, totalVistasRecursos,
+      lectura,
     },
     graficos: { vistasPorDia, descargasPorDia, visitasPorMes },
     tablas: { topArticulos, vistasPorPais, descargasPorPais, vistasPorDispositivo },
@@ -174,7 +185,7 @@ const getMetricas = unstable_cache(
     },
   };
   },
-  ["admin-metricas"],
+  ["admin-metricas-2"],
   { revalidate: 120, tags: ["metricas"] }
 );
 

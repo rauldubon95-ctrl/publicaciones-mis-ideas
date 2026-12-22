@@ -27,7 +27,17 @@ const VENTANA_MS = 4 * 60 * 60 * 1000;
 
 export async function POST(req: NextRequest) {
   const ip = getIp(req);
-  const rate = await checkRateLimitDb(ip, "track", {
+
+  let body: { tipo?: string; contenidoId?: string; actividad?: boolean };
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ ok: false }, { status: 400 });
+  }
+  // La señal de actividad lleva su propio límite: no debe gastar el cupo que cuenta visitas.
+  const esActividad = body?.actividad === true;
+
+  const rate = await checkRateLimitDb(ip, esActividad ? "track-actividad" : "track", {
     maxIntentos: 60,
     ventanaMs: 15 * 60 * 1000,
     failBehavior: "open",
@@ -37,11 +47,6 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const body = await req.json() as {
-      tipo?: string;
-      contenidoId?: string;
-    };
-
     const { tipo, contenidoId } = body;
     // Accept CUIDs (c + 20-30 alphanum) and UUIDs (8-4-4-4-12 hex) for forward compat.
     // Reject anything else to prevent injection; Prisma FK constraint catches non-existent IDs.
@@ -59,6 +64,17 @@ export async function POST(req: NextRequest) {
     const ipHash = await hashIp(ip, contenidoId);
     const hace4h = new Date(Date.now() - VENTANA_MS);
 
+    // Segunda llamada de TrackView: alguien leyó. Marca la visita ya contada; nunca crea otra.
+    if (esActividad) {
+      if (tipo === "publicacion") {
+        await prisma.vistaPublicacion.updateMany({
+          where: { publicacionId: contenidoId, ipHash, creadoAt: { gte: hace4h } },
+          data: { conActividad: true },
+        });
+      }
+      return NextResponse.json({ ok: true });
+    }
+
     if (tipo === "publicacion") {
       const yaVisto = await prisma.vistaPublicacion.findFirst({
         where: { publicacionId: contenidoId, ipHash, creadoAt: { gte: hace4h } },
@@ -66,7 +82,7 @@ export async function POST(req: NextRequest) {
       });
       if (!yaVisto) {
         await prisma.vistaPublicacion.create({
-          data: { publicacionId: contenidoId, pais, dispositivo, ipHash },
+          data: { publicacionId: contenidoId, pais, dispositivo, ipHash, conActividad: false },
         });
       }
     } else if (tipo === "recurso") {

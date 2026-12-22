@@ -6,6 +6,7 @@ import { estadoConfiguracion, GRUPO_PRIVACIDAD } from "@/lib/configEstado";
 import { chequearDependencias, type EstadoDependencia } from "@/lib/healthChecks";
 import { estadoTablas, estadoWebhookPaypal } from "@/lib/estadoSistema";
 import { AREAS } from "@/lib/tablasInfo";
+import { PARTES } from "@/lib/respaldo";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Estado del sitio | Admin", robots: { index: false, follow: false } };
@@ -245,7 +246,7 @@ export default async function ConfiguracionAdminPage() {
       </section>
 
       {/* 4. Base de datos */}
-      <section aria-labelledby="h-tablas" className="mb-4">
+      <section aria-labelledby="h-tablas" className="mb-10">
         <h2 id="h-tablas" className="text-sm font-semibold text-zinc-700 mb-1">4. Qué guarda tu base de datos</h2>
         {tablas.length === 0 ? (
           <p className="text-sm text-zinc-500">No se pudo leer la lista de tablas.</p>
@@ -287,6 +288,28 @@ export default async function ConfiguracionAdminPage() {
             </div>
           </>
         )}
+      </section>
+
+      {/* 5. Respaldo */}
+      <section aria-labelledby="h-respaldo" className="mb-4">
+        <h2 id="h-respaldo" className="text-sm font-semibold text-zinc-700 mb-1">5. Descargar un respaldo</h2>
+        <p className="text-xs text-zinc-500 mb-3 max-w-2xl">
+          Una copia de lo que hay ahora mismo en el sitio. Conviene descargar «Textos y datos» una vez al mes, y los
+          archivos cuando agregues libros, cómics o tableros. Los libros y los cómics pesan más: pueden tardar unos minutos.
+        </p>
+        <ul className="flex flex-wrap gap-2">
+          {Object.entries(PARTES).map(([parte, { etiqueta }]) => (
+            <li key={parte}>
+              {/* <a> y no <Link>: Link la pediría por adelantado y generaría el respaldo sin que nadie lo pida. */}
+              <a href={`/api/admin/respaldo?parte=${parte}`} download className="btn-secondary text-sm">
+                {etiqueta}
+              </a>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-3 text-xs text-amber-800 border border-amber-200 bg-amber-50 rounded-lg px-3 py-2 max-w-2xl">
+          «Textos y datos» contiene correos de suscriptores y compradores. Guárdalo en un lugar privado y no lo subas a GitHub.
+        </p>
       </section>
     </div>
   );
