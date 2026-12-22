@@ -284,3 +284,30 @@ las más instructivas.
   `LIMITE_DESCARGAS` (`lib/accesoComun.ts`). Si cambia la política, cambia el texto.
 - **Además:** quien abre un enlace de compra inválido o con el pago sin confirmar llega al listado con un aviso
   que le dice qué hacer (`components/AvisoEnlaceInvalido.tsx`).
+
+### 29. Los recursos HTML no contactan a terceros: el sitio sirve lo que necesitan
+- **Contexto:** casi todos los recursos piden tipografías a Google, cuatro generan imágenes con una librería de
+  un CDN y uno usa fotos de Unsplash. La política del sitio lo bloquea, así que se veían sin su diseño.
+- **Alternativas:** permitir esos sitios (envía la IP de quien lee a terceros y obliga a cambiar el aviso de
+  privacidad) o incrustar todo en cada archivo (hay que reescribir los archivos, pesan mucho más y el siguiente
+  que se suba vuelve a fallar).
+- **Decisión:** `lib/adaptarRecurso.ts` cambia esas direcciones al entregar el recurso. El archivo guardado no
+  se toca. Las tipografías (licencia OFL) y la librería de captura (MIT) están en `public/estaticos/`; las fotos
+  pasan por el optimizador de imágenes, que solo admite las de `lib/fotosRecursos.json`, una por una.
+- **Consecuencia:** la política del recurso pasó de `'self'` a una lista de carpetas: no alcanza las rutas ni la
+  API del sitio. Un recurso nuevo con otra familia tipográfica usa la del sistema hasta añadirla (hoja en
+  `public/estaticos/fuentes/` y nombre en `FUENTES`).
+- **Detalle:** html2canvas necesita un marco del mismo origen y no funciona con el aislamiento; `captura.js`
+  atiende la misma llamada con html-to-image.
+
+### 30. Los archivos de libros y tableros viven en almacenes privados
+- **Contexto:** la compra se comprueba en el servidor, que entrega el archivo; el almacén debe exigir lo mismo.
+- **Decisión:** los almacenes `libros` y `datos` son privados. El servidor lee con su clave; las portadas salen
+  por `/portadas/[archivo]` (solo imágenes de esa carpeta) y el visor de Office recibe un enlace firmado que
+  vence en una hora. La base sigue guardando la dirección original, que identifica al archivo pero no lo abre.
+- **Consecuencia:** toda portada se muestra con `urlPortada()` o `portadaAbsoluta()` (`lib/portada.ts`), nunca con
+  el valor de la base. El almacén `comics` sigue público: ahí solo hay imágenes de contenido abierto.
+
+### 31. En la portada, cada serie ocupa un solo lugar en lo más reciente
+- **Contexto:** al publicar un libro por capítulos, los seis lugares eran del mismo libro.
+- **Decisión:** de cada serie entra solo su texto más nuevo. El orden sigue siendo por fecha.

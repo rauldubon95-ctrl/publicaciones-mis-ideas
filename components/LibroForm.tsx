@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toSlug } from "@/lib/utils";
 import Image from "next/image";
+import { urlPortada } from "@/lib/portada";
 
 interface Props {
   libro?: {
@@ -163,7 +164,7 @@ export default function LibroForm({ libro }: Props) {
           >
             {portada ? (
               <div className="relative w-full" style={{ height: 200 }}>
-                <Image src={portada} alt="Portada" fill className="object-contain" />
+                <Image src={urlPortada(portada)} alt="Portada" fill className="object-contain" />
               </div>
             ) : (
               <div className="py-10 text-center px-4">

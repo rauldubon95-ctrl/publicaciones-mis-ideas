@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { urlPortada } from "@/lib/portada";
 
 export const dynamic = "force-dynamic";
 
@@ -13,5 +14,5 @@ export async function GET() {
       creadoAt: true, _count: { select: { descargas: true } },
     },
   });
-  return NextResponse.json(libros);
+  return NextResponse.json(libros.map((l) => ({ ...l, imagenPortada: urlPortada(l.imagenPortada) })));
 }

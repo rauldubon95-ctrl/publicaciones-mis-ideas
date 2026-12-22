@@ -6,6 +6,7 @@ import type { Metadata } from "next";
 import AvisoEnlaceInvalido from "@/components/AvisoEnlaceInvalido";
 import { canonicalUrl } from "@/lib/seo";
 import { unstable_cache } from "next/cache";
+import { urlPortada } from "@/lib/portada";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
@@ -60,13 +61,13 @@ export default async function LibrosPage({ searchParams }: { searchParams: Promi
               className="group flex flex-col"
             >
               {/* Portada — estilo estantería */}
-              <div className="relative aspect-[2/3] overflow-hidden rounded-md shadow-md shadow-zinc-300/40 group-hover:shadow-xl group-hover:shadow-zinc-300/60 transition-shadow duration-300 mb-5">
+              <div className="relative aspect-[2/3] overflow-hidden rounded-md bg-zinc-100 shadow-md shadow-zinc-300/40 group-hover:shadow-xl group-hover:shadow-zinc-300/60 transition-shadow duration-300 mb-5">
                 {l.imagenPortada ? (
                   <Image
-                    src={l.imagenPortada}
+                    src={urlPortada(l.imagenPortada)}
                     alt={l.titulo}
                     fill
-                    className="object-cover group-hover:scale-[1.03] transition-transform duration-500"
+                    className="object-contain group-hover:scale-[1.03] transition-transform duration-500"
                     sizes="(max-width: 640px) 90vw, (max-width: 1024px) 45vw, 30vw"
                   />
                 ) : (

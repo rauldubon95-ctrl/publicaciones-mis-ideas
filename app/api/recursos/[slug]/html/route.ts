@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { tieneAccesoRecurso } from "@/lib/accesoRecurso";
 import { isAdminAuthorized } from "@/lib/adminAuth";
+import { adaptarRecurso, politicaRecurso } from "@/lib/adaptarRecurso";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +20,7 @@ export const dynamic = "force-dynamic";
 // Efecto conocido: sin origen propio, `localStorage` no está disponible
 // dentro del recurso (los que lo usan lo envuelven en try/catch y siguen funcionando).
 // Si el recurso es premium, solo lo entregamos a admins o a quien tenga la cookie de acceso.
-export async function GET(_req: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
+export async function GET(req: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const recurso = await prisma.recursoHtml.findUnique({
     where: { slug, publicado: true },
@@ -40,13 +41,12 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ slu
     }
   }
 
-  return new NextResponse(recurso.contenido, {
+  return new NextResponse(adaptarRecurso(recurso.contenido), {
     status: 200,
     headers: {
       "Content-Type": "text/html; charset=utf-8",
-      // `sandbox` (origen opaco) + solo recursos propios/inline; no se puede incrustar fuera del sitio.
-      "Content-Security-Policy":
-        "sandbox allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads; default-src 'self' 'unsafe-inline' 'unsafe-eval' data: blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'self';",
+      // Aislado y sin terceros; no se puede incrustar fuera del sitio. Detalle en lib/adaptarRecurso.ts.
+      "Content-Security-Policy": politicaRecurso(req.nextUrl.origin),
       "X-Frame-Options": "SAMEORIGIN",
       "X-Content-Type-Options": "nosniff",
       "Referrer-Policy": "no-referrer",

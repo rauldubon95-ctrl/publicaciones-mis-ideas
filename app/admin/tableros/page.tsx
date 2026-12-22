@@ -212,7 +212,7 @@ export default function AdminTablerosPage() {
       {/* Lista de tableros */}
       <div className="space-y-3">
         {tableros.length === 0 && (
-          <p className="text-zinc-400 text-sm text-center py-8">Aún no hay tableros. Subí el primero.</p>
+          <p className="text-zinc-400 text-sm text-center py-8">Aún no hay tableros. Sube el primero.</p>
         )}
         {tableros.map((t) => (
           <div key={t.id} className="bg-white border border-zinc-200 rounded-xl p-4">

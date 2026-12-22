@@ -38,7 +38,10 @@ export async function POST(req: NextRequest) {
   let cabecera: Uint8Array;
   let tamanoTotal: number | null = null;
   try {
-    const res = await fetchConTimeout(publicUrl, { headers: { Range: "bytes=0-15" }, cache: "no-store" }, 10_000);
+    // El almacén es privado: se lee con un enlace firmado de un minuto.
+    const { data: firmado } = await sb.storage.from(BUCKET_LIBROS).createSignedUrl(ruta, 60);
+    if (!firmado) return NextResponse.json({ error: "No se encontró el archivo subido" }, { status: 404 });
+    const res = await fetchConTimeout(firmado.signedUrl, { headers: { Range: "bytes=0-15" }, cache: "no-store" }, 10_000);
     if (!res.ok) {
       return NextResponse.json({ error: "No se encontró el archivo subido" }, { status: 404 });
     }

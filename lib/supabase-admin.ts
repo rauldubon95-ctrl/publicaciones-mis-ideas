@@ -54,6 +54,17 @@ export async function descargarDesdeBucket(
   return data;
 }
 
+// Enlace firmado que caduca solo. Para lo que debe leer un servicio de fuera (el visor de Office):
+// así no se entrega nunca una dirección permanente del archivo.
+export async function enlaceTemporal(bucket: string, urlOrPath: string, segundos: number): Promise<string | null> {
+  const sb = getSupabaseAdmin();
+  const base = sb.storage.from(bucket).getPublicUrl("").data.publicUrl;
+  const ruta = urlOrPath.replace(base, "").split("?")[0].replace(/^\/+/, "");
+  if (!ruta) return null;
+  const { data, error } = await sb.storage.from(bucket).createSignedUrl(ruta, segundos);
+  return error ? null : data.signedUrl;
+}
+
 // ─── Bucket para libros (PDFs y portadas) ────────────────────────────────────
 export const BUCKET_LIBROS = "libros";
 export const BUCKET_DATOS = "datos";

@@ -107,6 +107,8 @@ fallo del código.
     CSP `sandbox` (origen opaco; permite scripts, formularios, abrir enlaces en otra pestaña y descargar) y el
     `<iframe>` lleva los mismos permisos, sin `allow-same-origin`. **No lo añadas**: scripts + mismo origen anulan el aislamiento.
     `proxy.ts` deja pasar esa ruta sin imponerle la CSP general para no pisar la suya.
+    El recurso no contacta a terceros ni a la API del sitio: `lib/adaptarRecurso.ts` cambia al entregarlo las tipografías, fotos y
+    librerías externas por copias de `public/estaticos/` y define su CSP. No abras dominios ahí: añade la copia.
     Consecuencia conocida: dentro del recurso `localStorage` no existe. **El juego** (`/juego`) usa el mismo
     aislamiento y guarda la partida con mensajes a `components/JuegoMarco.tsx`. La edición gratuita es un
     archivo de este repositorio (`lib/juego/`); **la completa nunca se sube aquí**: es un recurso de pago con el
@@ -144,6 +146,10 @@ fallo del código.
     Markdown); nunca con el resumen.
 22. Importación desde Word: las imágenes se validan por *magic bytes* y se suben a
     Storage; SVG excluido por seguridad.
+
+22a. **Los almacenes `libros` y `datos` son privados.** Nunca muestres `urlPdf`, `archivoUrl` ni `imagenPortada` tal como
+    están en la base: portadas con `urlPortada()` (`lib/portada.ts`); archivos con `descargarDesdeBucket()` después
+    de comprobar el acceso, o `enlaceTemporal()` si debe leerlos un servicio de fuera.
 
 22b. **Títulos de Recursos:** se revisan y guardan juntos en `/admin/recursos/titulos`
     (`lib/propuestaRecursos.ts` trae propuestas; solo se escriben título y descripción, nunca el slug). Tras

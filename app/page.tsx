@@ -18,19 +18,23 @@ export const metadata: Metadata = {
 
 const RECIENTES = 7; // 1 destacado + 6 en el índice
 const SERIES_EN_PORTADA = 3;
+// Cuántos se miran para armar los recientes: de cada serie solo entra su texto más nuevo, para que
+// un libro publicado por capítulos el mismo día no ocupe toda la lista.
+const RECIENTES_CANDIDATOS = 60;
 
 const getHomeData = unstable_cache(
   async () => {
-    const [recientes, total, categorias, todasLasSeries] = await Promise.all([
+    const [candidatos, total, categorias, todasLasSeries] = await Promise.all([
       prisma.publicacion.findMany({
         where: { publicado: true },
         orderBy: { publicadoAt: "desc" },
-        take: RECIENTES,
+        take: RECIENTES_CANDIDATOS,
         select: {
           slug: true,
           titulo: true,
           resumen: true,
           publicadoAt: true,
+          serieId: true,
           categoria: { select: { nombre: true, slug: true } },
         },
       }),
@@ -48,11 +52,15 @@ const getHomeData = unstable_cache(
       // autor en /admin/series. El admin invalida la etiqueta "series" al guardar.
       obtenerSeries(),
     ]);
+    const seriesVistas = new Set<string>();
+    const recientes = candidatos
+      .filter(({ serieId }) => !serieId || (!seriesVistas.has(serieId) && seriesVistas.add(serieId)))
+      .slice(0, RECIENTES);
     const slugsSeries = todasLasSeries.flatMap((s) => s.capitulos.map((c) => c.slug));
     const minutos = await minutosPorSlug([...recientes.map((p) => p.slug), ...slugsSeries]);
     return { recientes, total, categorias, todasLasSeries, minutos };
   },
-  ["home-data-v5"],
+  ["home-data-v6"],
   { revalidate: 300, tags: ["publicaciones", "categorias", "series"] },
 );
 
@@ -71,6 +79,7 @@ async function getNovedades() {
 const MAS_PARA_ESTUDIAR = [
   { href: "/libros", nombre: "Libros", texto: "Obras completas para leer o descargar." },
   { href: "/recursos", nombre: "Recursos", texto: "Guías, materiales interactivos y métodos de investigación." },
+  { href: "/juego", nombre: "Juego", texto: "Aventura para aprender sociología con Marx, Durkheim y Weber." },
   { href: "/comics", nombre: "Cómics", texto: "Ideas de las ciencias sociales en formato visual." },
   { href: "/dashboard", nombre: "Dashboard", texto: "Tableros y plantillas de datos." },
 ];

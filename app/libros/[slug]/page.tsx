@@ -10,6 +10,7 @@ import PrecioConConversion from "@/components/PrecioConConversion";
 import JsonLd from "@/components/JsonLd";
 import type { Metadata } from "next";
 import { BASE_URL, breadcrumbJsonLd, canonicalUrl, ogImagenes, recortarDescripcion, SITE_NAME } from "@/lib/seo";
+import { portadaAbsoluta, urlPortada } from "@/lib/portada";
 
 export const dynamic = "force-dynamic";
 
@@ -35,13 +36,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       url,
       siteName: SITE_NAME,
       locale: "es_ES",
-      images: ogImagenes(l.imagenPortada),
+      images: ogImagenes(portadaAbsoluta(l.imagenPortada)),
     },
     twitter: {
       card: "summary_large_image",
       title: l.titulo,
       description: descripcion,
-      images: ogImagenes(l.imagenPortada).map((i) => i.url),
+      images: ogImagenes(portadaAbsoluta(l.imagenPortada)).map((i) => i.url),
     },
   };
 }
@@ -73,7 +74,7 @@ export default async function LibroPage({ params, searchParams }: Props) {
     inLanguage: "es",
     author: { "@type": "Person", name: SITE_NAME, url: BASE_URL },
     ...(libro.paginas && { numberOfPages: libro.paginas }),
-    ...(libro.imagenPortada && { image: libro.imagenPortada }),
+    ...(libro.imagenPortada && { image: portadaAbsoluta(libro.imagenPortada) }),
     ...(esDePago &&
       libro.precioCentavos != null && {
         offers: {
@@ -136,7 +137,7 @@ export default async function LibroPage({ params, searchParams }: Props) {
           >
             {libro.imagenPortada ? (
               <Image
-                src={libro.imagenPortada}
+                src={urlPortada(libro.imagenPortada)}
                 alt={libro.titulo}
                 width={220}
                 height={330}
