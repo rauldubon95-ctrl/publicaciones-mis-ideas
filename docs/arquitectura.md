@@ -39,7 +39,7 @@ Reglas que atraviesan todo el diseño:
 
 | Pieza | Dónde | Notas |
 |---|---|---|
-| Páginas públicas | `app/` | Publicaciones, series, libros, recursos, cómics, tableros, servicios, donaciones |
+| Páginas públicas | `app/` | Publicaciones, series, libros, recursos, cómics, juego, tableros, servicios, donaciones |
 | Panel de administración | `app/admin/` | CRUD de contenido, ventas, métricas, series, observabilidad |
 | API | `app/api/` | Rutas de lectura pública, compras, webhooks y administración (`/api/admin/*`) |
 | Componentes | `components/` | Interfaz (muros de pago, visor PDF, selector de serie, chat…) |

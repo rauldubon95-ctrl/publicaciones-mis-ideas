@@ -9,6 +9,7 @@ const NAVEGACION = [
   { href: "/libros", label: "Libros" },
   { href: "/recursos", label: "Recursos" },
   { href: "/comics", label: "Cómics" },
+  { href: "/juego", label: "Juego" },
 ];
 
 const SECUNDARIO = [

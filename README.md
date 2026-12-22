@@ -121,5 +121,6 @@ proxy.ts            capa de entrada: CSP con nonce, filtro de bots, guardia de /
 El **código** está bajo la licencia [Apache-2.0](LICENSE). Los textos publicados en el sitio,
 sus imágenes y la identidad personal del autor viven en la base de datos y el
 almacenamiento del sitio, no en este repositorio, y **no quedan cubiertos por esa
-licencia**. La carpeta `.agents/` contiene una *skill* de terceros
+licencia**. Tampoco la cubre el juego «Observatorio: los tres clásicos» (`lib/juego/observatorio-gratis.html`
+y `public/juego/`): todos los derechos reservados, salvo sus tipografías, que usan la SIL Open Font License 1.1. La carpeta `.agents/` contiene una *skill* de terceros
 ([`modern-web-guidance`](https://github.com/GoogleChrome/modern-web-guidance), Apache-2.0).

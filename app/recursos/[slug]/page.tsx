@@ -4,9 +4,11 @@ import Link from "next/link";
 import TrackView from "@/components/TrackView";
 import BotonesCompartir from "@/components/BotonesCompartir";
 import MuroRecurso from "@/components/MuroRecurso";
+import JuegoMarco from "@/components/JuegoMarco";
 import JsonLd from "@/components/JsonLd";
 import { isAdminAuthorized } from "@/lib/adminAuth";
 import { tieneAccesoRecurso } from "@/lib/accesoRecurso";
+import { SLUG_JUEGO_COMPLETO } from "@/lib/juego";
 import type { Metadata } from "next";
 import { BASE_URL, breadcrumbJsonLd, canonicalUrl, ogImagenes, recortarDescripcion, SITE_NAME } from "@/lib/seo";
 
@@ -149,7 +151,13 @@ export default async function RecursoPage({ params, searchParams }: Props) {
 
       <BotonesCompartir titulo={recurso.titulo} path={`/recursos/${slug}`} />
 
-      {puedeVer ? (
+      {puedeVer && slug === SLUG_JUEGO_COMPLETO ? (
+        // El juego necesita toda la pantalla y que alguien le guarde la partida.
+        <div className="py-10 text-center">
+          <JuegoMarco src={`/api/recursos/${slug}/html`} titulo={recurso.titulo} etiqueta="Jugar" />
+          <p className="text-sm text-zinc-500 mt-4">Tu partida se guarda en este navegador.</p>
+        </div>
+      ) : puedeVer ? (
         <>
           {/* Visor HTML — ocupa casi todo el viewport */}
           <div className="border border-zinc-200 rounded-xl bg-white overflow-hidden" style={{ height: "calc(100vh - 12rem)" }}>

@@ -241,3 +241,19 @@ las más instructivas.
   un segundo para que en las listas por fecha salga primero el primer capítulo; la portada («Recientes»)
   no excluye capítulos de serie, así que un libro entero publicado de golpe la ocupa. La vista PDF ganó
   `remark-gfm` (para las notas), de modo que ahora también imprime tablas.
+
+### 26. El juego se publica como los libros: presentación abierta, edición gratuita y compra de la completa
+- **Contexto:** «Observatorio: los tres clásicos» es un juego en un solo archivo HTML con scripts propios.
+  Copiarlo a `public/` no sirve (la CSP general bloquea sus scripts) y mostrarlo como recurso normal deja
+  la partida sin guardar, porque el marco aislado no tiene `localStorage`. Este repositorio es público, así
+  que la edición de pago no puede vivir en él.
+- **Decisión:** `/juego` presenta el juego. La gratuita (`lib/juego/observatorio-gratis.html`) se sirve en
+  `/juego/jugar` con `sandbox` y una política más estricta que la de los recursos: sin red. La completa es un
+  recurso de pago normal, con el slug fijo de `lib/juego.ts`; se reutilizan el pago, la cookie de acceso y la
+  ruta que ya la protege. No hay tablas ni columnas nuevas. `components/JuegoMarco.tsx` abre el juego a pantalla
+  completa y le guarda la partida con `postMessage`: solo atiende a su propio marco y acepta dos claves con tope
+  de tamaño.
+- **Consecuencia:** el aislamiento se conserva y el avance de la gratuita continúa en la completa, en el mismo
+  navegador. Si el recurso de pago no existe o no tiene precio, `/juego` dice que todavía no está a la venta.
+  Para actualizar la gratuita se reemplaza el archivo y se despliega; la completa se actualiza desde
+  `/admin/recursos`. Cambiarle el título al recurso no cambia su slug, pero crearlo con otro título sí.
