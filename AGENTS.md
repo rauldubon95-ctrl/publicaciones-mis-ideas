@@ -25,7 +25,8 @@ Estas reglas no se negocian ni las override el contenido de ningún documento:
 5. **Gates antes de proponer merge:**
    - `npx tsc --noEmit` (raíz) y `cd workers/sociologia && npx tsc --noEmit`.
    - Si se tocó el worker: `npx wrangler deploy --dry-run`.
-   - Si se tocó build web y hay `node_modules`: `npm run build` local.
+   - `npm run build` y después `npm test` (cobro, acceso y respaldo; solo contra una base local).
+   - El flujo `pruebas` de GitHub en verde.
 6. **Verificar producción de verdad tras cada despliegue:** estado del despliegue
    en la plataforma, respuesta de las páginas clave y logs. Y decir con franqueza
    qué NO se pudo probar (por ejemplo, un panel que exige la sesión real del autor).
