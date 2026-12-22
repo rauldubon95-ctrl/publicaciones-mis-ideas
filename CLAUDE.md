@@ -107,7 +107,10 @@ fallo del código.
     CSP `sandbox allow-scripts allow-forms` (origen opaco) y el `<iframe>` no lleva
     `allow-same-origin`. **No lo añadas**: scripts + mismo origen anulan el aislamiento.
     `proxy.ts` deja pasar esa ruta sin imponerle la CSP general para no pisar la suya.
-    Consecuencia conocida: dentro del recurso `localStorage` no existe.
+    Consecuencia conocida: dentro del recurso `localStorage` no existe. **El juego** (`/juego`) usa el mismo
+    aislamiento y guarda la partida con mensajes a `components/JuegoMarco.tsx`. La edición gratuita es un
+    archivo de este repositorio (`lib/juego/`); **la completa nunca se sube aquí**: es un recurso de pago con el
+    slug de `lib/juego.ts`.
 14. **Los textos legales** (privacidad, términos) son **borradores** para revisión profesional;
     no afirmes que algo «ya cumple».
 

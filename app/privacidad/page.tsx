@@ -182,6 +182,7 @@ export default function PrivacidadPage() {
           <li><strong>Acceso a lo que compraste</strong> (<code>acc_…</code>, <code>lib_…</code>, <code>rec_…</code>, <code>dash_…</code>): recuerda que ya pagaste. Solo existe si compraste. Dura 1 año.</li>
           <li><strong>Moneda de referencia</strong> (<code>moneda_ref</code>): recuerda la moneda en que quieres ver los precios. Dura 1 año.</li>
           <li><strong>Reacciones</strong> (<code>session_id</code> en el almacenamiento local): el identificador aleatorio de la sección 2. Lo puedes borrar desde tu navegador.</li>
+          <li><strong>Juego</strong> (<code>observatorio:v3:…</code> en el almacenamiento local): tu partida y tus opciones. No sale de tu navegador y la puedes borrar desde ahí. Solo existe si jugaste.</li>
           <li><strong>Administración</strong> (<code>admin_auth</code>): solo para mi sesión de administrador. Dura 24 horas.</li>
         </ul>
 

@@ -67,6 +67,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${BASE_URL}/libros`, lastModified: fechaLib, changeFrequency: "weekly", priority: 0.8 },
     { url: `${BASE_URL}/recursos`, lastModified: fechaRec, changeFrequency: "weekly", priority: 0.7 },
     { url: `${BASE_URL}/comics`, lastModified: fechaCom, changeFrequency: "weekly", priority: 0.7 },
+    { url: `${BASE_URL}/juego`, lastModified: fechaSitio, changeFrequency: "monthly", priority: 0.8 },
     { url: `${BASE_URL}/servicios`, lastModified: fechaSitio, changeFrequency: "monthly", priority: 0.8 },
     { url: `${BASE_URL}/donar`, lastModified: fechaSitio, changeFrequency: "monthly", priority: 0.5 },
   ];

@@ -5,12 +5,14 @@ import { useState, useEffect, useRef } from "react";
 import SelectorMoneda from "./SelectorMoneda";
 
 // "Inicio" no va en el menú: el nombre del sitio ya lleva a la portada.
-const nav = [
+const nav: { href: string; label: string; soloAncho?: boolean }[] = [
   { href: "/publicaciones", label: "Publicaciones" },
   { href: "/series", label: "Series" },
   { href: "/libros", label: "Libros" },
   { href: "/recursos", label: "Recursos" },
   { href: "/comics", label: "Cómics" },
+  // Entre 1024 y 1280 px no cabe una novena entrada: ahí se llega por el pie de página.
+  { href: "/juego", label: "Juego", soloAncho: true },
   { href: "/dashboard", label: "Dashboard" },
   { href: "/servicios", label: "Consultoría" },
   { href: "/sobre-mi", label: "Sobre mí" },
@@ -67,14 +69,14 @@ export default function Header() {
 
         {/* Nav escritorio — centrado */}
         <nav className="hidden lg:flex items-center gap-1 flex-1 justify-center" aria-label="Navegación principal">
-          {nav.map(({ href, label }) => {
+          {nav.map(({ href, label, soloAncho }) => {
             const activo = href === "/" ? pathname === "/" : pathname.startsWith(href);
             return (
               <Link
                 key={href}
                 href={href}
                 aria-current={activo ? "page" : undefined}
-                className={`relative whitespace-nowrap px-2.5 xl:px-3 py-2 text-sm font-medium transition-colors ${
+                className={`relative whitespace-nowrap px-2.5 xl:px-3 py-2 text-sm font-medium transition-colors ${soloAncho ? "hidden xl:block " : ""}${
                   activo
                     ? "text-zinc-900"
                     : "text-zinc-500 hover:text-zinc-900"

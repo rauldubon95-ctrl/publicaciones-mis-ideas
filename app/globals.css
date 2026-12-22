@@ -7,6 +7,8 @@
    de la skill modern-web-guidance (Markdown con ejemplos HTML/CSS): sin esta
    exclusión metían ~23 clases sin uso (+3 KB) al CSS del sitio. */
 @source not "../.agents";
+/* El juego trae su propio CSS dentro del archivo; sus textos no son clases del sitio. */
+@source not "../lib/juego";
 
 /* En v4 los plugins se cargan desde el CSS. El migrador eliminó
    tailwind.config.ts (donde estaba), así que se reinstaura aquí para que
