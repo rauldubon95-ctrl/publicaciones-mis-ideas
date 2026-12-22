@@ -74,7 +74,8 @@ un proyecto desarrollado con asistencia de IA. Para reportar un problema, ver
 - El HTML con scripts propios se sirve con la directiva CSP `sandbox` **sin** permiso de
   mismo origen: el documento recibe un origen opaco, de modo que sus scripts no pueden
   leer el sitio, usar sus cookies ni llamar a sus rutas con la sesión de quien lo mira.
-  Protege tanto dentro del `<iframe>` como al abrir la URL directamente.
+  Protege tanto dentro del `<iframe>` como al abrir la URL directamente. Sí puede abrir enlaces en otra
+  pestaña y descargar archivos que él mismo genera (decisión 13).
 - Se verificó con un recurso de prueba que intenta atacar al sitio, contrastado con un
   *control* que reproduce la configuración anterior (donde el ataque sí funcionaba).
 

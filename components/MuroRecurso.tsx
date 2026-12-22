@@ -1,5 +1,6 @@
 "use client";
 import MuroPagoBase from "./MuroPagoBase";
+import { LIMITE_DESCARGAS, VENTANA_ACCESO_DIAS } from "@/lib/accesoComun";
 
 interface Props {
   recursoId: string;
@@ -16,8 +17,8 @@ export default function MuroRecurso({ recursoId, titulo, precioCentavos }: Props
       endpoint="/api/recursos/comprar"
       titulo={titulo}
       heading={`Comprar por $${precio} USD`}
-      descripcionAntes="Acceso permanente al recurso "
-      descripcionDespues=". El enlace de acceso te llega por correo para que puedas abrirlo y descargarlo desde cualquier dispositivo."
+      descripcionAntes="Acceso permanente en pantalla a "
+      descripcionDespues={`. El enlace te llega por correo y funciona en cualquier dispositivo. El archivo se puede descargar durante ${VENTANA_ACCESO_DIAS} días, hasta ${LIMITE_DESCARGAS} veces.`}
       botonLabel={`Comprar por $${precio} USD`}
       precioCentavos={precioCentavos}
     />

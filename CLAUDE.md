@@ -104,8 +104,8 @@ fallo del código.
     nunca al renderizar. Los enlaces `/leer/*` son *Route Handlers* que fijan la cookie
     **en la respuesta de redirección**. En Next 15+, `params` y `cookies()` son asíncronos.
 13. **Los recursos HTML se sirven aislados:** la ruta `/api/recursos/[slug]/html` responde con
-    CSP `sandbox allow-scripts allow-forms` (origen opaco) y el `<iframe>` no lleva
-    `allow-same-origin`. **No lo añadas**: scripts + mismo origen anulan el aislamiento.
+    CSP `sandbox` (origen opaco; permite scripts, formularios, abrir enlaces en otra pestaña y descargar) y el
+    `<iframe>` lleva los mismos permisos, sin `allow-same-origin`. **No lo añadas**: scripts + mismo origen anulan el aislamiento.
     `proxy.ts` deja pasar esa ruta sin imponerle la CSP general para no pisar la suya.
     Consecuencia conocida: dentro del recurso `localStorage` no existe. **El juego** (`/juego`) usa el mismo
     aislamiento y guarda la partida con mensajes a `components/JuegoMarco.tsx`. La edición gratuita es un
@@ -126,7 +126,8 @@ fallo del código.
 17. Política de caducidad (constantes en `lib/accesoComun.ts`), **asimétrica a propósito**:
     libros = lectura y descarga; recursos y tableros = solo la descarga; artículos = solo la
     lectura. `expiraAccesoAt = null` significa pedido anterior a la política (acceso
-    permanente). El botón «Reenviar enlace» del admin renueva la ventana.
+    permanente). El botón «Reenviar enlace» del admin renueva la ventana. Los textos de los muros usan esas
+    constantes: no escribas «acceso permanente» a mano.
 18. Los cuatro muros de pago comparten `components/MuroPagoBase.tsx`.
 19. El administrador ve siempre el contenido completo (barra azul informativa); para probar
     el muro, usa una ventana de incógnito.
@@ -143,6 +144,10 @@ fallo del código.
     Markdown); nunca con el resumen.
 22. Importación desde Word: las imágenes se validan por *magic bytes* y se suben a
     Storage; SVG excluido por seguridad.
+
+22b. **Títulos de Recursos:** se revisan y guardan juntos en `/admin/recursos/titulos`
+    (`lib/propuestaRecursos.ts` trae propuestas; solo se escriben título y descripción, nunca el slug). Tras
+    cambiar un recurso, `revalidateTag("recursos", { expire: 0 })`.
 
 ### Herramientas y compilación
 23. **`agentRules: false`** en `next.config.mjs` (Next 16.4 añade por defecto un bloque a

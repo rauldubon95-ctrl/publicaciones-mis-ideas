@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
 import type { Metadata } from "next";
+import AvisoEnlaceInvalido from "@/components/AvisoEnlaceInvalido";
 
 import { canonicalUrl } from "@/lib/seo";
 import { unstable_cache } from "next/cache";
@@ -24,8 +25,8 @@ const getTableros = unstable_cache(
   { revalidate: 300, tags: ["tableros"] }
 );
 
-export default async function DashboardPage() {
-  const tableros = await getTableros();
+export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ acceso?: string }> }) {
+  const [tableros, { acceso }] = await Promise.all([getTableros(), searchParams]);
 
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 py-12">
@@ -41,6 +42,8 @@ export default async function DashboardPage() {
           Plantillas y conjuntos de datos para consulta y descarga. Los archivos son de solo lectura — descargalos si querés trabajar con ellos.
         </p>
       </header>
+
+      <AvisoEnlaceInvalido acceso={acceso} />
 
       {tableros.length === 0 ? (
         <div className="text-center py-20 text-zinc-500">

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import PublicacionCard from "@/components/PublicacionCard";
+import AvisoEnlaceInvalido from "@/components/AvisoEnlaceInvalido";
 import { minutosPorSlug } from "@/lib/lectura";
 import Paginacion from "@/components/Paginacion";
 import type { Metadata } from "next";
@@ -38,7 +39,7 @@ const getCategorias = unstable_cache(
 export default async function PublicacionesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ pagina?: string; q?: string; categoria?: string }>;
+  searchParams: Promise<{ pagina?: string; q?: string; categoria?: string; acceso?: string }>;
 }) {
   const params = await searchParams;
   const pagina = Math.max(1, parseInt(params.pagina ?? "1") || 1);
@@ -129,6 +130,8 @@ export default async function PublicacionesPage({
         </p>
       </header>
 
+      <AvisoEnlaceInvalido acceso={params.acceso} />
+
       {/* Filtros */}
       <div className="mb-10 pb-6 border-b border-zinc-200 space-y-4">
         {/* Búsqueda */}
@@ -138,7 +141,7 @@ export default async function PublicacionesPage({
             name="q"
             defaultValue={q}
             placeholder="Buscar en publicaciones…"
-            className="flex-1 border border-zinc-200 rounded-full px-4 py-2 text-sm bg-white focus:outline-hidden focus:ring-2 focus:ring-amber-500/60 focus:border-transparent"
+            className="flex-1 min-w-0 border border-zinc-200 rounded-full px-4 py-2 text-sm bg-white focus:outline-hidden focus:ring-2 focus:ring-amber-500/60 focus:border-transparent"
             aria-label="Buscar publicaciones"
           />
           {catSlug && <input type="hidden" name="categoria" value={catSlug} />}

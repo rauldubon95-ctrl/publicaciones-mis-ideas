@@ -3,6 +3,7 @@ import Link from "next/link";
 import Image from "next/image";
 import PrecioConConversion from "@/components/PrecioConConversion";
 import type { Metadata } from "next";
+import AvisoEnlaceInvalido from "@/components/AvisoEnlaceInvalido";
 import { canonicalUrl } from "@/lib/seo";
 import { unstable_cache } from "next/cache";
 
@@ -27,8 +28,8 @@ const getLibros = unstable_cache(
   { revalidate: 300, tags: ["libros"] }
 );
 
-export default async function LibrosPage() {
-  const libros = await getLibros();
+export default async function LibrosPage({ searchParams }: { searchParams: Promise<{ acceso?: string }> }) {
+  const [libros, { acceso }] = await Promise.all([getLibros(), searchParams]);
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-14">
@@ -43,6 +44,8 @@ export default async function LibrosPage() {
           Publicaciones y ensayos de mi autoría — disponibles para lectura y descarga.
         </p>
       </header>
+
+      <AvisoEnlaceInvalido acceso={acceso} />
 
       {libros.length === 0 ? (
         <div className="border border-dashed border-zinc-200 rounded-2xl p-16 text-center">
