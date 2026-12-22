@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidateTag } from "next/cache";
 import { isAdminAuthorized, unauthorizedResponse } from "@/lib/adminAuth";
 import { prisma } from "@/lib/prisma";
 import { SLUG_JUEGO_COMPLETO } from "@/lib/juego";
@@ -16,7 +17,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   if (
     typeof titulo !== "string" || !titulo.trim() ||
     typeof descripcion !== "string" || !descripcion.trim() ||
-    typeof contenido !== "string" || !contenido.trim() || contenido.length > 2_000_000
+    typeof contenido !== "string" || !contenido.trim() || contenido.length > 8_000_000
   ) {
     return NextResponse.json({ error: "Campos inválidos" }, { status: 400 });
   }
@@ -47,6 +48,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       resumenPublico: resumen,
     },
   });
+  revalidateTag("recursos", { expire: 0 });
   return NextResponse.json(recurso);
 }
 
@@ -54,5 +56,6 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
   if (!(await isAdminAuthorized())) return unauthorizedResponse();
   const { id } = await params;
   await prisma.recursoHtml.delete({ where: { id } });
+  revalidateTag("recursos", { expire: 0 });
   return NextResponse.json({ ok: true });
 }

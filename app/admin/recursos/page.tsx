@@ -28,12 +28,13 @@ export default function AdminRecursosPage() {
 
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 py-12">
-      <div className="flex items-start justify-between mb-10 border-b border-zinc-200 pb-8">
+      <div className="flex flex-wrap items-start justify-between gap-4 mb-10 border-b border-zinc-200 pb-8">
         <div>
           <h1 className="text-3xl font-serif font-semibold text-zinc-900">Recursos HTML</h1>
           <p className="text-zinc-400 text-sm mt-1">{recursos.length} recurso{recursos.length !== 1 ? "s" : ""}</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <Link href="/admin/recursos/titulos" className="btn-secondary">Revisar títulos</Link>
           <Link href="/admin/recursos/nueva" className="btn-primary">Nuevo recurso</Link>
           <Link href="/admin" className="btn-secondary">← Admin</Link>
         </div>

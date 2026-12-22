@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidateTag } from "next/cache";
 import { isAdminAuthorized, unauthorizedResponse } from "@/lib/adminAuth";
 import { prisma } from "@/lib/prisma";
 import { toSlug } from "@/lib/utils";
@@ -55,5 +56,6 @@ export async function POST(req: NextRequest) {
       resumenPublico: resumen,
     },
   });
+  revalidateTag("recursos", { expire: 0 });
   return NextResponse.json(recurso, { status: 201 });
 }
