@@ -161,9 +161,9 @@ const DEFINICIONES: Definicion[] = [
     nombre: "FROM_EMAIL",
     etiqueta: "Remitente de los correos",
     grupo: "Correo",
-    requerida: true,
+    requerida: false,
     paraQue: "El nombre y la dirección que ve quien recibe tus correos.",
-    siFalta: "Se usa una dirección por defecto del código.",
+    siFalta: "Los correos salen igual, con el remitente que trae el código.",
   },
   {
     nombre: "ADMIN_EMAIL",
@@ -171,7 +171,7 @@ const DEFINICIONES: Definicion[] = [
     grupo: "Correo",
     requerida: true,
     paraQue: "A dónde te llegan las alertas, las ventas y las donaciones. No se muestra en el sitio: la dirección pública es la de lib/contacto.ts.",
-    siFalta: "Las notificaciones van al buzón público de contacto.",
+    siFalta: "Las ventas y alertas llegan al buzón público de contacto, y no se te avisa cuando alguien te escribe ahí.",
   },
   {
     nombre: "COPIA_AVISOS_EMAIL",

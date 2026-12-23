@@ -59,11 +59,11 @@ export default async function ConfiguracionAdminPage() {
     {
       nombre: "Correo",
       que: "Confirmaciones, enlaces de compra y avisos a suscriptores (Resend).",
-      nivel: presente("RESEND_API_KEY") && presente("FROM_EMAIL") ? "ok" : "mal",
+      nivel: presente("RESEND_API_KEY") ? "ok" : "mal",
       detalle:
-        presente("RESEND_API_KEY") && presente("FROM_EMAIL")
+        presente("RESEND_API_KEY")
           ? "Configurado. No se prueba desde aquí para no enviar correos de verdad."
-          : "Falta la llave o el remitente: no sale ningún correo.",
+          : "Falta la llave: no sale ningún correo.",
     },
     {
       nombre: "Pagos",
