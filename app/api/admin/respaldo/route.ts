@@ -4,8 +4,7 @@ import { crearRespaldo, esParte } from "@/lib/respaldo";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
-// El tiempo corre mientras quien descarga recibe el archivo: con una conexión lenta, un minuto no alcanza.
-export const maxDuration = 300;
+// El tiempo corre mientras quien descarga recibe el archivo: necesita el máximo de vercel.json (5 minutos).
 
 // Descarga un respaldo (?parte=datos|libros|comics|tableros). Contiene datos personales:
 // solo con sesión de administración y sin que nada lo guarde por el camino.

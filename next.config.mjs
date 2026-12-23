@@ -63,6 +63,12 @@ const nextConfig = {
   // /api/admin/tableros (subida de Excel, admin).
   serverExternalPackages: ["exceljs"],
 
+  // Prisma trae también motores WebAssembly (PostgreSQL, MySQL y SQLite) para entornos sin Node. Aquí se usa el
+  // motor nativo: dejarlos fuera quita ~6 MB a cada función, y Vercel guarda una copia por publicación.
+  outputFileTracingExcludes: {
+    "/**": ["./node_modules/@prisma/client/runtime/query_engine_bg.*"],
+  },
+
   images: {
     remotePatterns: [
       {

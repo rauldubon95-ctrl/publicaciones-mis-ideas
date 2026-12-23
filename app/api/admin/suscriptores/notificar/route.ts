@@ -2,9 +2,6 @@ import { NextRequest, NextResponse } from "next/server";
 import { isAdminAuthorized, unauthorizedResponse } from "@/lib/adminAuth";
 import { notificarNuevaPublicacion } from "@/lib/notificaciones";
 
-// Un aviso a la lista puede tardar unos segundos (envío en lotes).
-export const maxDuration = 60;
-
 // Botón «Enviar correo» del editor: REENVÍA a propósito (forzar), aunque ya se haya
 // avisado de este texto. El aviso automático al publicar vive en lib/notificaciones.ts.
 export async function POST(req: NextRequest) {

@@ -400,3 +400,11 @@ las más instructivas.
 - **Decisión:** al descargar un recurso se le añade al final una franja con el nombre y el enlace (`lib/firmaDescarga.ts`); los
   artículos en PDF llevan la página al pie, y los nombres de archivo empiezan por `raul-dubon_`. El archivo guardado no cambia.
 - **Sin firma:** la edición completa del juego, que ocupa toda la pantalla.
+
+### 43. Publicaciones ligeras y agrupadas
+- **Contexto:** Vercel guarda una copia de las funciones por cada publicación y el plan gratuito tiene un tope para la suma.
+  Cada copia pesaba unos 177 MB, casi todo por el motor de Prisma repetido en seis funciones.
+- **Decisión:** un solo tiempo máximo para todo el sitio, en `vercel.json` (Vercel arma una función aparte por cada valor
+  distinto de `maxDuration`), y sin los motores de Prisma que no se usan (`outputFileTracingExcludes`). Queda en unos 84 MB.
+- **Consecuencia:** una ruta nueva no declara `maxDuration`. Los cambios se juntan y se publican de una vez.
+- **Cómo se mide:** `npx vercel build` en una copia aparte y se suman las carpetas de `.vercel/output/functions`.

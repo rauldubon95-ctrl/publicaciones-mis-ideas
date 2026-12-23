@@ -6,9 +6,6 @@ import { syncPublicacionToD1 } from "@/lib/d1Sync";
 import { ErrorSeries, aplicarAsignacion, invalidarCacheSeries, parsearAsignacion } from "@/lib/seriesAdmin";
 import { programarAvisoNuevaPublicacion } from "@/lib/notificaciones";
 
-// El aviso a suscriptores puede tardar unos segundos (se envía después de responder).
-export const maxDuration = 60;
-
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   if (!(await isAdminAuthorized())) return unauthorizedResponse();
   const { id } = await params;

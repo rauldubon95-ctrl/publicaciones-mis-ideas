@@ -4,8 +4,6 @@ import { notificarNuevaSerie } from "@/lib/notificaciones";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
-// Un aviso a la lista puede tardar unos segundos (envío en lotes).
-export const maxDuration = 60;
 
 type Ctx = { params: Promise<{ id: string }> };
 
