@@ -13,7 +13,9 @@ Mapa de mantenimiento de la base de datos. La **fuente de verdad del modelo** es
 - Cada modelo nuevo se describe también en [`lib/tablasInfo.ts`](../lib/tablasInfo.ts): la pantalla
   de estado marca las tablas que existan en la base y no estén descritas.
 - Todas las tablas tienen RLS activado y **sin políticas**: la app entra por Prisma con credenciales
-  propias y nunca con la clave pública (deny-by-default). El aviso «RLS Enabled No Policy» de Supabase
+  propias y nunca con la clave pública (deny-by-default). Los roles `anon` y `authenticated` tampoco tienen
+  permisos sobre las tablas, ni los reciben las que se creen después
+  (`migrations/sql/20261223_tablas_solo_desde_el_servidor.sql`). El aviso «RLS Enabled No Policy» de Supabase
   es, por tanto, esperado.
 - Un dato personal con plazo de conservación necesita a alguien que lo borre: ver
   `limpiarDatosVencidos()` en `lib/security.ts` y la tabla de plazos en
