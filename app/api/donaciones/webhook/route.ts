@@ -5,6 +5,11 @@
 // confiar en el contenido, y usamos WebhookEventoProcesado para que un mismo
 // evento reenviado no se aplique dos veces.
 //
+// El evento se anota DESPUÉS de aplicarlo. Si algo falla en el camino respondemos
+// 500 y PayPal lo reenvía. Aplicarlo de nuevo es inofensivo: una compra solo pasa a
+// COMPLETADO desde PENDIENTE, y solo esa vez se envía el correo. Por eso cada
+// función lee primero lo que necesita y escribe al final.
+//
 // La página /donar/gracias sigue capturando el pago como UX rápido para el
 // donante, pero este webhook es el respaldo que garantiza que toda donación
 // completada en PayPal queda registrada en la DB aunque el navegador del
@@ -69,22 +74,14 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Evento mal formado" }, { status: 400 });
   }
 
-  // Idempotencia: si ya procesamos este eventId, salir silenciosamente.
   try {
-    await prisma.webhookEventoProcesado.create({
-      data: {
-        eventId: event.id,
-        proveedor: "paypal",
-        tipoEvento: event.event_type,
-      },
+    // Idempotencia: si ya procesamos este eventId, responder 200 para que PayPal deje de reintentar.
+    const yaProcesado = await prisma.webhookEventoProcesado.findUnique({
+      where: { eventId: event.id },
+      select: { eventId: true },
     });
-  } catch {
-    // Conflict en clave única = evento ya procesado. Responder 200 para que
-    // PayPal deje de reintentar.
-    return NextResponse.json({ ok: true, duplicado: true });
-  }
+    if (yaProcesado) return NextResponse.json({ ok: true, duplicado: true });
 
-  try {
     const customId = event.resource?.custom_id ?? "";
     const esCompraContenido = customId.startsWith(PREFIJO_CONTENIDO);
     const esCompraLibro = customId.startsWith(PREFIJO_LIBRO);
@@ -133,10 +130,15 @@ export async function POST(req: NextRequest) {
         }
         break;
     }
+
+    // skipDuplicates: dos entregas simultáneas del mismo evento no son un error.
+    await prisma.webhookEventoProcesado.createMany({
+      data: [{ eventId: event.id, proveedor: "paypal", tipoEvento: event.event_type }],
+      skipDuplicates: true,
+    });
   } catch (err) {
     console.error("[paypal-webhook] error procesando", event.event_type, err);
-    // No devolvemos 500 — el evento ya quedó marcado como procesado. Reintentos
-    // de PayPal no nos ayudarían.
+    return NextResponse.json({ error: "No se pudo procesar. Reintentar." }, { status: 500 });
   }
 
   return NextResponse.json({ ok: true });
@@ -197,17 +199,6 @@ async function procesarCompraContenidoCompletada(
   const pedidoId = customId.slice(PREFIJO_CONTENIDO.length);
   if (!pedidoId) return;
 
-  const r = await prisma.pedidoContenido.updateMany({
-    where: { id: pedidoId, estado: "PENDIENTE" },
-    data: {
-      estado: "COMPLETADO",
-      completadoAt: new Date(),
-      expiraAccesoAt: nuevaExpiracionAcceso(),
-    },
-  });
-
-  if (r.count === 0) return; // ya estaba procesado
-
   const pedido = await prisma.pedidoContenido.findUnique({
     where: { id: pedidoId },
     select: {
@@ -218,6 +209,17 @@ async function procesarCompraContenidoCompletada(
     },
   });
   if (!pedido) return;
+
+  const r = await prisma.pedidoContenido.updateMany({
+    where: { id: pedidoId, estado: "PENDIENTE" },
+    data: {
+      estado: "COMPLETADO",
+      completadoAt: new Date(),
+      expiraAccesoAt: nuevaExpiracionAcceso(),
+    },
+  });
+
+  if (r.count === 0) return; // ya estaba procesado
 
   await enviarEnlaceAccesoContenido(
     pedido.emailComprador,
@@ -246,17 +248,6 @@ async function procesarCompraLibroCompletada(
 
   const montoStr = event.resource?.amount?.value ?? "0";
 
-  const r = await prisma.pedidoLibro.updateMany({
-    where: { id: pedidoId, estado: "PENDIENTE" },
-    data: {
-      estado: "COMPLETADO",
-      completadoAt: new Date(),
-      expiraAccesoAt: nuevaExpiracionAcceso(),
-    },
-  });
-
-  if (r.count === 0) return; // ya estaba procesado
-
   const pedido = await prisma.pedidoLibro.findUnique({
     where: { id: pedidoId },
     select: {
@@ -267,6 +258,17 @@ async function procesarCompraLibroCompletada(
     },
   });
   if (!pedido) return;
+
+  const r = await prisma.pedidoLibro.updateMany({
+    where: { id: pedidoId, estado: "PENDIENTE" },
+    data: {
+      estado: "COMPLETADO",
+      completadoAt: new Date(),
+      expiraAccesoAt: nuevaExpiracionAcceso(),
+    },
+  });
+
+  if (r.count === 0) return; // ya estaba procesado
 
   await Promise.all([
     enviarEnlaceDescargaLibro(
@@ -302,17 +304,6 @@ async function procesarCompraRecursoCompletada(
 
   const montoStr = event.resource?.amount?.value ?? "0";
 
-  const r = await prisma.pedidoRecurso.updateMany({
-    where: { id: pedidoId, estado: "PENDIENTE" },
-    data: {
-      estado: "COMPLETADO",
-      completadoAt: new Date(),
-      expiraAccesoAt: nuevaExpiracionAcceso(),
-    },
-  });
-
-  if (r.count === 0) return; // ya estaba procesado
-
   const pedido = await prisma.pedidoRecurso.findUnique({
     where: { id: pedidoId },
     select: {
@@ -323,6 +314,17 @@ async function procesarCompraRecursoCompletada(
     },
   });
   if (!pedido) return;
+
+  const r = await prisma.pedidoRecurso.updateMany({
+    where: { id: pedidoId, estado: "PENDIENTE" },
+    data: {
+      estado: "COMPLETADO",
+      completadoAt: new Date(),
+      expiraAccesoAt: nuevaExpiracionAcceso(),
+    },
+  });
+
+  if (r.count === 0) return; // ya estaba procesado
 
   await Promise.all([
     enviarEnlaceAccesoRecurso(
@@ -358,17 +360,6 @@ async function procesarCompraDashboardCompletada(
 
   const montoStr = event.resource?.amount?.value ?? "0";
 
-  const r = await prisma.pedidoDashboard.updateMany({
-    where: { id: pedidoId, estado: "PENDIENTE" },
-    data: {
-      estado: "COMPLETADO",
-      completadoAt: new Date(),
-      expiraAccesoAt: nuevaExpiracionAcceso(),
-    },
-  });
-
-  if (r.count === 0) return; // ya estaba procesado
-
   const pedido = await prisma.pedidoDashboard.findUnique({
     where: { id: pedidoId },
     select: {
@@ -379,6 +370,17 @@ async function procesarCompraDashboardCompletada(
     },
   });
   if (!pedido) return;
+
+  const r = await prisma.pedidoDashboard.updateMany({
+    where: { id: pedidoId, estado: "PENDIENTE" },
+    data: {
+      estado: "COMPLETADO",
+      completadoAt: new Date(),
+      expiraAccesoAt: nuevaExpiracionAcceso(),
+    },
+  });
+
+  if (r.count === 0) return; // ya estaba procesado
 
   await Promise.all([
     enviarEnlaceAccesoDashboard(

@@ -23,8 +23,13 @@ export default async function GraciasPage({ searchParams }: Props) {
   // PayPal devuelve ?token={orderId} al redirigir de vuelta
   if (donacion_id && paypalOrderId) {
     try {
-      const captura = await capturarOrdenPayPal(paypalOrderId);
-      if (captura.completado) {
+      // La orden tiene que ser la de esta misma donación: los dos datos llegan en la dirección.
+      const propia = await prisma.donacion.findFirst({
+        where: { id: donacion_id, stripeId: paypalOrderId },
+        select: { id: true },
+      });
+      const captura = propia && (await capturarOrdenPayPal(paypalOrderId));
+      if (captura?.completado) {
         const montoCentavos = Math.round(parseFloat(captura.monto) * 100);
         const actualizada = await prisma.donacion.updateMany({
           where: { id: donacion_id, estado: "PENDIENTE" },

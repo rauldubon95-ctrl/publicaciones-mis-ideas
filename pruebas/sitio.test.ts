@@ -64,7 +64,7 @@ beforeEach(() => {
 });
 
 // ── Los cuatro productos comparten las mismas reglas de cobro ──
-interface Pedido { id: string; estado: string; montoCentavos: number; tokenAcceso: string; expiraAccesoAt: Date | null }
+interface Pedido { id: string; estado: string; paypalOrderId: string | null; montoCentavos: number; tokenAcceso: string; expiraAccesoAt: Date | null }
 interface Pedidos {
   findUniqueOrThrow(a: { where: { id: string } }): Promise<Pedido>;
   update(a: { where: { id: string }; data: Record<string, unknown> }): Promise<Pedido>;
@@ -119,6 +119,8 @@ async function conCompra(p: Producto, datos: Record<string, unknown> = {}) {
 }
 const correosPara = (email: string) => servicios.correos.filter((c) => [c.to].flat().includes(email));
 
+const TABLA_PEDIDO: Record<string, string> = { artículo: "PedidoContenido", libro: "PedidoLibro", recurso: "PedidoRecurso", tablero: "PedidoDashboard" };
+
 for (const p of PRODUCTOS) {
   describe(`Cobro: ${p.nombre}`, () => {
     test("cobra el precio de la base aunque el navegador mande otro", async () => {
@@ -136,7 +138,7 @@ for (const p of PRODUCTOS) {
       const r = await visitante().pedir(p.comprar, { json: { [p.campo]: p.id, email } });
       assert.equal(r.status, 502);
       const [fila] = await db.$queryRawUnsafe<{ estado: string }[]>(
-        `SELECT estado FROM "${{ artículo: "PedidoContenido", libro: "PedidoLibro", recurso: "PedidoRecurso", tablero: "PedidoDashboard" }[p.nombre]}" WHERE "emailComprador" = $1`, email,
+        `SELECT estado FROM "${TABLA_PEDIDO[p.nombre]}" WHERE "emailComprador" = $1`, email,
       );
       assert.equal(fila.estado, "CANCELADO");
     });
@@ -167,9 +169,9 @@ for (const p of PRODUCTOS) {
 
     test("al volver de PayPal se confirma la compra y el aviso posterior no la duplica", async () => {
       const { customId, pedido, email, quien } = await comprar(p);
-      const pagina = await quien.pedir(`${p.exito}?pedido_id=${pedido.id}&token=ORDEN-X`);
+      const pagina = await quien.pedir(`${p.exito}?pedido_id=${pedido.id}&token=${pedido.paypalOrderId}`);
       assert.ok((await pagina.text()).includes(p.leer + pedido.tokenAcceso));
-      assert.deepEqual(servicios.capturas, ["ORDEN-X"]);
+      assert.deepEqual(servicios.capturas, [pedido.paypalOrderId]);
       assert.equal((await p.pedidos().findUniqueOrThrow({ where: { id: pedido.id } })).estado, "COMPLETADO");
       await avisoPayPal("COMPLETED", customId);
       assert.equal(correosPara(email).length, 1);
@@ -178,11 +180,63 @@ for (const p of PRODUCTOS) {
     test("si el pago no se completó, volver de PayPal no da acceso", async () => {
       servicios.estadoCaptura = "PENDING";
       const { pedido, email, quien } = await comprar(p);
-      const html = await (await quien.pedir(`${p.exito}?pedido_id=${pedido.id}&token=ORDEN-Y`)).text();
+      const html = await (await quien.pedir(`${p.exito}?pedido_id=${pedido.id}&token=${pedido.paypalOrderId}`)).text();
       assert.ok(!html.includes(pedido.tokenAcceso));
       assert.equal((await p.pedidos().findUniqueOrThrow({ where: { id: pedido.id } })).estado, "PENDIENTE");
       assert.equal(correosPara(email).length, 0);
       assert.match(destino(await quien.pedir(p.leer + pedido.tokenAcceso)), /acceso=invalido/);
+    });
+
+    test("la orden de otro pedido no confirma este ni muestra su enlace", async () => {
+      const { pedido, email, quien } = await comprar(p);
+      const otro = await comprar(p);
+      const entrar = async () => (await quien.pedir(`${p.exito}?pedido_id=${pedido.id}&token=${otro.pedido.paypalOrderId}`)).text();
+      assert.ok(!(await entrar()).includes(pedido.tokenAcceso));
+      assert.deepEqual(servicios.capturas, [], "ni siquiera se cobra la otra orden");
+      assert.equal((await p.pedidos().findUniqueOrThrow({ where: { id: pedido.id } })).estado, "PENDIENTE");
+      assert.equal(correosPara(email).length, 0);
+      await avisoPayPal("COMPLETED", p.prefijo + pedido.id);
+      assert.ok(!(await entrar()).includes(pedido.tokenAcceso), "tampoco cuando el pedido ya está pagado");
+    });
+
+    // Falla real de la base, con un disparador: en el pedido (antes de aplicar) o en el registro del aviso (después).
+    for (const donde of ["el pedido", "el registro del aviso"]) {
+      test(`si la base falla al escribir ${donde}, el aviso se reintenta y la compra se completa una sola vez`, async () => {
+        const { customId, pedido, email } = await comprar(p);
+        const id = `EV-${++serie}`;
+        const tabla = donde === "el pedido" ? TABLA_PEDIDO[p.nombre] : "WebhookEventoProcesado";
+        await db.$executeRawUnsafe(`CREATE FUNCTION falla() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'base caída (prueba)'; END $$`);
+        await db.$executeRawUnsafe(`CREATE TRIGGER falla BEFORE INSERT OR UPDATE ON "${tabla}" FOR EACH ROW EXECUTE FUNCTION falla()`);
+        try {
+          assert.equal((await avisoPayPal("COMPLETED", customId, { id })).status, 500, "así PayPal lo vuelve a enviar");
+        } finally {
+          await db.$executeRawUnsafe(`DROP FUNCTION falla() CASCADE`);
+        }
+        assert.equal(await db.webhookEventoProcesado.count({ where: { eventId: id } }), 0);
+
+        const reintento = await avisoPayPal("COMPLETED", customId, { id });
+        assert.equal(reintento.status, 200);
+        assert.equal(((await reintento.json()) as { duplicado?: boolean }).duplicado, undefined);
+        assert.equal((await p.pedidos().findUniqueOrThrow({ where: { id: pedido.id } })).estado, "COMPLETADO");
+        assert.equal(await db.webhookEventoProcesado.count({ where: { eventId: id } }), 1);
+        assert.equal(correosPara(email).length, 1);
+      });
+    }
+
+    test("el mismo aviso entregado varias veces a la vez envía un solo enlace", async () => {
+      const { customId, email } = await comprar(p);
+      const id = `EV-${++serie}`;
+      const r = await Promise.all(Array.from({ length: 5 }, () => avisoPayPal("COMPLETED", customId, { id })));
+      assert.deepEqual(r.map((x) => x.status), [200, 200, 200, 200, 200]);
+      assert.equal(correosPara(email).length, 1);
+    });
+
+    test("un aviso de compra que llega tarde no reabre un reembolso", async () => {
+      const { customId, pedido } = await comprar(p);
+      await avisoPayPal("COMPLETED", customId);
+      await avisoPayPal("REFUNDED", customId);
+      await avisoPayPal("COMPLETED", customId);
+      assert.equal((await p.pedidos().findUniqueOrThrow({ where: { id: pedido.id } })).estado, "CANCELADO");
     });
 
     test("un reembolso cierra el acceso", async () => {
@@ -204,6 +258,17 @@ test("una donación se confirma con el aviso de PayPal", async () => {
   await db.donacion.create({ data: { monto: 500, stripeId: "ORDEN-DON" } });
   await avisoPayPal("COMPLETED", "", { orden: "ORDEN-DON" });
   assert.equal((await db.donacion.findUniqueOrThrow({ where: { stripeId: "ORDEN-DON" } })).estado, "COMPLETADO");
+});
+
+test("al volver de PayPal, una donación solo se confirma con su propia orden", async () => {
+  const mia = await db.donacion.create({ data: { monto: 500, stripeId: "ORDEN-MIA" } });
+  await db.donacion.create({ data: { monto: 100, stripeId: "ORDEN-AJENA" } });
+  const estado = async () => (await db.donacion.findUniqueOrThrow({ where: { id: mia.id } })).estado;
+  await visitante().pedir(`/donar/gracias?donacion_id=${mia.id}&token=ORDEN-AJENA`);
+  assert.equal(await estado(), "PENDIENTE");
+  assert.deepEqual(servicios.capturas, []);
+  await visitante().pedir(`/donar/gracias?donacion_id=${mia.id}&token=ORDEN-MIA`);
+  assert.equal(await estado(), "COMPLETADO");
 });
 
 describe("Acceso", () => {
