@@ -390,3 +390,9 @@ las más instructivas.
 - **Contexto:** salían de una dirección «no responder», configurable con una variable de entorno. Quien los recibía veía una
   dirección y respondía a otra, y un valor mal puesto podía dejar el sitio sin enviar.
 - **Decisión:** el remitente es la dirección pública de contacto, fija en `lib/contacto.ts`. Se quitó la variable.
+
+### 42. Lo que se descarga lleva autor y página
+- **Contexto:** un recurso descargado circula sin el sitio alrededor, y casi ninguno decía de quién era ni de dónde salió.
+- **Decisión:** al descargar un recurso se le añade al final una franja con el nombre y el enlace (`lib/firmaDescarga.ts`); los
+  artículos en PDF llevan la página al pie, y los nombres de archivo empiezan por `raul-dubon_`. El archivo guardado no cambia.
+- **Sin firma:** la edición completa del juego, que ocupa toda la pantalla.

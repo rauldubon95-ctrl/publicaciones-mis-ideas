@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { isAdminAuthorized } from "@/lib/adminAuth";
 import { consumirDescargaDashboard } from "@/lib/accesoDashboard";
 import { descargarDesdeBucket, BUCKET_DATOS } from "@/lib/supabase-admin";
+import { nombreDescarga } from "@/lib/firmaDescarga";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -58,7 +59,7 @@ export async function GET(req: NextRequest, { params }: Params) {
     status: 200,
     headers: {
       "Content-Type": XLSX_MIME,
-      "Content-Disposition": `attachment; filename="${nombre}"`,
+      "Content-Disposition": `attachment; filename="${nombreDescarga(nombre)}"`,
       "Content-Length": String(blob.size),
       "X-Content-Type-Options": "nosniff",
       "Cache-Control": "private, no-store",

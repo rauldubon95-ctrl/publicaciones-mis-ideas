@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { consumirDescargaRecurso } from "@/lib/accesoRecurso";
 import { isAdminAuthorized } from "@/lib/adminAuth";
+import { firmarRecurso, nombreDescarga } from "@/lib/firmaDescarga";
+import { SLUG_JUEGO_COMPLETO } from "@/lib/juego";
 
 export const dynamic = "force-dynamic";
 
@@ -34,8 +36,10 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
     }
   }
 
-  const nombre = `${slug}.html`;
-  return new NextResponse(recurso.contenido, {
+  const nombre = nombreDescarga(`${slug}.html`);
+  // El juego ocupa toda la pantalla: una franja al final le estorbaría.
+  const archivo = slug === SLUG_JUEGO_COMPLETO ? recurso.contenido : firmarRecurso(recurso.contenido, slug);
+  return new NextResponse(archivo, {
     status: 200,
     headers: {
       "Content-Type": "text/html; charset=utf-8",
