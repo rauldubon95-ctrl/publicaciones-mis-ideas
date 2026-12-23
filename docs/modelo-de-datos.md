@@ -67,8 +67,8 @@ Mapa de mantenimiento de la base de datos. La **fuente de verdad del modelo** es
 
 | Tabla | Qué guarda | Archivos que la usan |
 |---|---|---|
-| `Comic` | Tiras, historietas e infografías (`tipo`), con su fecha de publicación. | `app/api/admin/comics/[id]/route.ts`, `app/api/admin/comics/infografias/route.ts`, `lib/infografias.ts`, `app/api/admin/comics/route.ts`, `app/comics/[slug]/page.tsx`, `app/comics/page.tsx` (+1) |
-| `PaginaComic` | Las páginas (imágenes) de cada cómic, en orden. | `app/api/admin/comics/[id]/paginas/route.ts`, `app/api/admin/comics/[id]/route.ts` |
+| `Comic` | Tiras, historietas e infografías (`tipo`), con su tema y, si la tienen, su fecha de publicación. | `app/api/admin/comics/[id]/route.ts`, `app/api/admin/comics/infografias/route.ts`, `lib/infografias.ts`, `app/api/admin/comics/route.ts`, `app/comics/[slug]/page.tsx`, `app/comics/page.tsx` (+1) |
+| `PaginaComic` | Las páginas (imágenes) de cada cómic, en orden. En una infografía: la 1 es la imagen principal y la 2, su boletín. | `app/api/admin/comics/[id]/paginas/route.ts`, `app/api/admin/comics/[id]/route.ts` |
 
 ### Seguridad y sistema
 

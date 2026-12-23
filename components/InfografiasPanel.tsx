@@ -3,11 +3,12 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { subirPaginaComic } from "@/lib/subirPaginaComic";
+import { AVISO_FORMATO, claseDeImagen, subirPaginaComic } from "@/lib/subirPaginaComic";
+import { BOLETIN } from "@/lib/infografias";
 
 interface Infografia {
   id: string; numero: number | null; titulo: string; descripcion: string; slug: string; tema: string | null;
-  publicado: boolean; publicarAt: string | null; conImagen: boolean;
+  publicado: boolean; publicarAt: string | null; conImagen: boolean; conBoletin: boolean;
 }
 
 const IMAGENES = ["image/png", "image/jpeg", "image/webp"];
@@ -16,13 +17,6 @@ const numeroDe = (nombre: string) => Number(/^0*(\d{1,3})(?=\D)/.exec(nombre)?.[
 
 const fechaCorta = (iso: string) =>
   new Date(iso).toLocaleDateString("es-SV", { day: "numeric", month: "short", year: "numeric", timeZone: "America/El_Salvador" });
-
-async function esVertical(archivo: File): Promise<boolean> {
-  const img = await createImageBitmap(archivo);
-  const proporcion = img.height / img.width;
-  img.close();
-  return proporcion > 1.2 && proporcion < 2;
-}
 
 export default function InfografiasPanel({ infografias, ahora }: { infografias: Infografia[]; ahora: number }) {
   const router = useRouter();
@@ -53,8 +47,9 @@ export default function InfografiasPanel({ infografias, ahora }: { infografias: 
         try {
           const id = porNumero.get(numeroDe(a.name));
           if (!id) throw new Error("su número no corresponde a ninguna ficha");
-          if (!(await esVertical(a))) throw new Error("no tiene el formato de infografía (1080 × 1920); parece un boletín largo");
-          await subirPaginaComic(id, a, { reemplazar: true });
+          const clase = await claseDeImagen(a);
+          if (!clase) throw new Error(AVISO_FORMATO);
+          await subirPaginaComic(id, a, { reemplazar: true, caption: clase === "boletin" ? BOLETIN : undefined });
           hechas++;
         } catch (e) {
           fallos.push(`${a.name}: ${e instanceof Error ? e.message : "no se pudo subir"}.`);
@@ -108,13 +103,17 @@ export default function InfografiasPanel({ infografias, ahora }: { infografias: 
     : i.publicarAt && Date.parse(i.publicarAt) > ahora ? { texto: "Programada", clase: "bg-amber-50 text-amber-800" }
     : { texto: "Publicada", clase: "bg-emerald-50 text-emerald-700" };
 
+  const faltan = (que: "conImagen" | "conBoletin") => infografias.filter((i) => !i[que]).map((i) => i.numero).join(", ");
+  const pendientes = [["Sin infografía", faltan("conImagen")], ["Sin boletín", faltan("conBoletin")]].filter(([, n]) => n);
+
   return (
     <>
       <section aria-labelledby="h-subir" className="mb-10 rounded-lg border border-zinc-200 bg-white p-5">
         <h2 id="h-subir" className="mb-1 text-lg font-serif font-semibold text-zinc-900">Subir</h2>
         <p id="ayuda-subir" className="mb-4 text-sm text-zinc-600">
-          Elija juntos el archivo de textos (<code>.json</code>) y las imágenes. Cada imagen se empareja por el número con que
-          empieza su nombre, por ejemplo <code>07_…png</code>. Si vuelve a subir una, reemplaza a la anterior.
+          Elija juntos el archivo de textos (<code>.json</code>), las infografías y los boletines. Cada imagen se empareja por el
+          número con que empieza su nombre, por ejemplo <code>07_…png</code>, y el sitio distingue la infografía del boletín por su
+          largo. Si vuelve a subir una, reemplaza a la anterior.
         </p>
         <label className="block text-sm font-medium text-zinc-700">
           Archivos
@@ -136,7 +135,14 @@ export default function InfografiasPanel({ infografias, ahora }: { infografias: 
         )}
       </section>
 
-      <h2 className="mb-3 text-lg font-serif font-semibold text-zinc-900">Calendario ({infografias.length})</h2>
+      <h2 className="mb-3 text-lg font-serif font-semibold text-zinc-900">Todas ({infografias.length})</h2>
+      {pendientes.length > 0 && (
+        <dl className="mb-4 text-sm text-zinc-600">
+          {pendientes.map(([rotulo, numeros]) => (
+            <div key={rotulo}><dt className="inline font-medium text-zinc-700">{rotulo}:</dt> <dd className="inline">{numeros}</dd></div>
+          ))}
+        </dl>
+      )}
       {infografias.length === 0 ? (
         <p className="rounded-lg border border-dashed border-zinc-300 px-4 py-10 text-center text-sm text-zinc-600">Todavía no hay infografías.</p>
       ) : (
@@ -148,7 +154,7 @@ export default function InfografiasPanel({ infografias, ahora }: { infografias: 
                 <div className="min-w-0 flex-1 basis-60">
                   <p className="font-serif font-semibold text-zinc-900">{i.numero}. {i.titulo}</p>
                   <p className="mt-0.5 text-xs text-zinc-600">
-                    {i.publicarAt ? fechaCorta(i.publicarAt) : "Sin fecha"} · {i.tema}{" "}
+                    {i.tema}{i.publicarAt && ` · ${fechaCorta(i.publicarAt)}`}{" "}
                     <span className={`ml-1 rounded px-1.5 py-0.5 font-medium ${e.clase}`}>{e.texto}</span>
                   </p>
                 </div>

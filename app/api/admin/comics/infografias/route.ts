@@ -16,7 +16,7 @@ export async function GET() {
 }
 
 // Carga en bloque los textos de las infografías. O entran todas o ninguna. Volver a cargar el archivo
-// actualiza los textos y las fechas; no toca las imágenes ni si está en pausa.
+// actualiza los textos; no toca las imágenes, ni la pausa, ni la fecha de las fichas que no traen una.
 export async function POST(req: NextRequest) {
   if (!(await isAdminAuthorized())) return unauthorizedResponse();
 

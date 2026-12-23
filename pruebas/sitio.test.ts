@@ -520,6 +520,45 @@ describe("Infografías", () => {
     assert.ok(previa.includes("Solo usted la ve.") && previa.includes("Texto legible 2."));
   });
 
+  test("sin fecha se ve desde que tiene su imagen, y la fecha se puede poner y quitar después", async () => {
+    const admin = await entrar();
+    const sinFecha = ficha(1, 0, { publicarAt: undefined });
+    const ver = async () => (await visitante().pedir(ruta(1))).status;
+    await cargar(admin, [sinFecha]);
+    assert.equal(await ver(), 404, "todavía sin imagen");
+    const id = await conImagen(1);
+    const pagina = await visitante().pedir(ruta(1));
+    assert.equal(pagina.status, 200);
+    assert.ok(!(await pagina.text()).includes("<time"), "sin fecha no se muestra ninguna");
+
+    const guardar = (publicarAt: unknown) => admin.pedir(`/api/admin/comics/${id}`, { method: "PUT", json: { titulo: "Infografía de prueba 1", descripcion: "x", publicado: true, publicarAt } });
+    assert.equal((await guardar(new Date(Date.now() + 5 * DIA).toISOString())).status, 200);
+    assert.equal(await ver(), 404, "programada desde el editor");
+    await cargar(admin, [sinFecha]);
+    assert.equal(await ver(), 404, "volver a cargar los textos no borra la fecha puesta a mano");
+    assert.equal((await guardar("")).status, 400);
+    assert.equal((await guardar(null)).status, 200);
+    assert.equal(await ver(), 200);
+  });
+
+  test("se agrupan por tema y cada página lleva a otras del mismo tema", async () => {
+    const admin = await entrar();
+    const sinFecha = { publicarAt: undefined };
+    await cargar(admin, [...[1, 2, 3, 4, 5, 6].map((n) => ficha(n, 0, sinFecha)), ficha(7, 0, { ...sinFecha, tema: "Teórico" }), ficha(8, 9, { tema: "Teórico" })]);
+    for (const n of [1, 2, 3, 4, 5, 6, 7, 8]) await conImagen(n);
+    await cargar(admin, [ficha(1, 0, sinFecha)]); // refresca el listado
+    const enlaces = async (u: string) => {
+      const html = await (await visitante().pedir(u)).text();
+      return { html, numeros: [...html.matchAll(/href="\/comics\/infografia-de-prueba-(\d)"/g)].map((m) => Number(m[1])) };
+    };
+    const todas = await enlaces("/comics");
+    assert.deepEqual(todas.numeros, [7, 1, 2, 3, 4]);
+    assert.match(todas.html.replace(/<!-- -->/g, ""), /Ver las 6 de tema político/);
+    assert.deepEqual((await enlaces("/comics?tema=politico")).numeros, [1, 2, 3, 4, 5, 6]);
+    assert.deepEqual((await enlaces(ruta(5))).numeros, [6, 1, 2, 3]);
+    assert.deepEqual((await enlaces(ruta(7))).numeros, [], "la programada no se adelanta");
+  });
+
   test("el archivo entra completo o no entra, y no pisa un cómic", async () => {
     const admin = await entrar();
     await db.comic.create({ data: { titulo: "Mi cómic", slug: "mi-comic", descripcion: "x", publicado: true } });
@@ -554,6 +593,32 @@ describe("Infografías", () => {
     const nueva = "https://127.0.0.1/storage/v1/object/public/comics/nueva.png";
     assert.equal((await subir(nueva)).status, 201);
     assert.deepEqual((await db.paginaComic.findMany({ where: { comicId: id } })).map((p) => [p.imageUrl, p.orden]), [[nueva, 1]]);
+  });
+
+  test("el boletín acompaña a su infografía: no la reemplaza ni se publica sin ella", async () => {
+    const admin = await entrar();
+    await cargar(admin, [ficha(1, -1)]);
+    const { id } = await db.comic.findUniqueOrThrow({ where: { slug: "infografia-de-prueba-1" } });
+    const subir = async (nombre: string, caption?: string) => {
+      const r = await admin.pedir(`/api/admin/comics/${id}/paginas`, { json: { imageUrl: `https://127.0.0.1/storage/v1/object/public/comics/${nombre}`, caption, reemplazar: true } });
+      assert.equal(r.status, 201);
+    };
+    const guardadas = async () => (await db.paginaComic.findMany({ where: { comicId: id }, orderBy: { orden: "asc" } })).map((p) => `${p.orden} ${p.imageUrl.split("/").pop()}`);
+    const ver = async () => visitante().pedir(ruta(1));
+
+    await subir("largo.png", "__boletin__");
+    assert.equal((await ver()).status, 404);
+    assert.ok(!(await (await visitante().pedir("/comics")).text()).includes("infografia-de-prueba-1"));
+    await subir("alta.png");
+    await subir("largo2.png", "__boletin__");
+    assert.deepEqual(await guardadas(), ["1 alta.png", "2 largo2.png"]);
+    const html = await (await ver()).text();
+    assert.ok(html.includes("alta.png?download=infografia-de-prueba-1.png") && html.includes("largo2.png?download=infografia-de-prueba-1-boletin.png"));
+
+    const principal = await db.paginaComic.findFirstOrThrow({ where: { comicId: id, orden: 1 } });
+    assert.equal((await admin.pedir(`/api/admin/comics/${id}/paginas`, { method: "DELETE", json: { paginaId: principal.id } })).status, 200);
+    assert.deepEqual(await guardadas(), ["2 largo2.png"]);
+    assert.equal((await ver()).status, 404);
   });
 });
 

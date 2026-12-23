@@ -13,8 +13,8 @@ export default async function AdminInfografiasPage() {
 
   const infografias = await prisma.comic.findMany({
     where: { tipo: "infografia" },
-    orderBy: { publicarAt: "asc" },
-    select: { id: true, numero: true, titulo: true, descripcion: true, slug: true, tema: true, publicado: true, publicarAt: true, _count: { select: { paginas: true } } },
+    orderBy: { numero: "asc" },
+    select: { id: true, numero: true, titulo: true, descripcion: true, slug: true, tema: true, publicado: true, publicarAt: true, paginas: { select: { orden: true } } },
   });
 
   return (
@@ -28,12 +28,12 @@ export default async function AdminInfografiasPage() {
       </nav>
       <h1 className="mb-2 text-3xl font-serif font-semibold text-zinc-900">Infografías</h1>
       <p className="mb-8 max-w-2xl text-sm text-zinc-600">
-        Cada una aparece sola en la sección Cómics el día de su fecha, a las 7:00 a. m. de El Salvador. Si le falta la imagen, no
-        se muestra.
+        Se muestran en la sección Cómics, ordenadas por tema, desde que tienen su imagen. Si quiere que una aparezca otro día,
+        póngale fecha en «Editar».
       </p>
       <InfografiasPanel
         ahora={Date.now()}
-        infografias={infografias.map(({ _count, publicarAt, ...i }) => ({ ...i, conImagen: _count.paginas > 0, publicarAt: publicarAt?.toISOString() ?? null }))}
+        infografias={infografias.map(({ paginas, publicarAt, ...i }) => ({ ...i, conImagen: paginas.some((p) => p.orden === 1), conBoletin: paginas.some((p) => p.orden === 2), publicarAt: publicarAt?.toISOString() ?? null }))}
       />
     </div>
   );

@@ -3,6 +3,7 @@ import { revalidateTag } from "next/cache";
 import { isAdminAuthorized, unauthorizedResponse } from "@/lib/adminAuth";
 import { prisma } from "@/lib/prisma";
 import { eliminarImagen } from "@/lib/supabase-admin";
+import { BOLETIN } from "@/lib/infografias";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -35,21 +36,22 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     return NextResponse.json({ error: "URL de imagen inválida" }, { status: 400 });
   }
 
-  const anteriores = await prisma.paginaComic.findMany({
-    where: { comicId: id },
-    orderBy: { orden: "asc" },
-  });
+  // El boletín de una infografía va aparte de su imagen principal: subir uno no toca al otro.
+  const boletin = caption === BOLETIN;
+  const reemplaza = reemplazar === true || boletin;
+  const paginas = await prisma.paginaComic.findMany({ where: { comicId: id }, orderBy: { orden: "asc" } });
+  const anteriores = paginas.filter((p) => (p.caption === BOLETIN) === boletin);
 
   const pagina = await prisma.paginaComic.create({
     data: {
       comicId: id,
       imageUrl,
-      orden: reemplazar === true ? 1 : (anteriores.at(-1)?.orden ?? 0) + 1,
+      orden: boletin ? 2 : reemplaza ? 1 : (anteriores.at(-1)?.orden ?? 0) + 1,
       caption: caption?.trim().slice(0, 300) ?? null,
     },
   });
-  // Las infografías tienen una sola imagen: la anterior se quita cuando la nueva ya está guardada.
-  if (reemplazar === true && anteriores.length > 0) {
+  // La imagen anterior se quita cuando la nueva ya está guardada.
+  if (reemplaza && anteriores.length > 0) {
     await prisma.paginaComic.deleteMany({ where: { id: { in: anteriores.map((p) => p.id) } } });
     await Promise.allSettled(anteriores.map((p) => eliminarImagen(p.imageUrl)));
   }
@@ -72,10 +74,9 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
   await eliminarImagen(pagina.imageUrl).catch(() => {});
   await prisma.paginaComic.delete({ where: { id: paginaId } });
 
-  const restantes = await prisma.paginaComic.findMany({
-    where: { comicId: id },
-    orderBy: { orden: "asc" },
-  });
+  // El boletín conserva su lugar: si pasara a ser la primera, ocuparía el de la imagen principal.
+  const restantes = (await prisma.paginaComic.findMany({ where: { comicId: id }, orderBy: { orden: "asc" } }))
+    .filter((p) => p.caption !== BOLETIN);
   await Promise.all(
     restantes.map((p, i) =>
       prisma.paginaComic.update({ where: { id: p.id }, data: { orden: i + 1 } })
