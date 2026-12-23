@@ -181,6 +181,14 @@ const DEFINICIONES: Definicion[] = [
     paraQue: "Cada vez que se avisa a los suscriptores de un texto, te llega un correo con el resultado a esta dirección.",
     siFalta: "La copia llega a «Tu correo para avisos» (ADMIN_EMAIL).",
   },
+  {
+    nombre: "RESEND_WEBHOOK_SECRET",
+    etiqueta: "Clave de los mensajes recibidos",
+    grupo: "Correo",
+    requerida: false,
+    paraQue: "Permite avisarte cuando alguien escribe a la dirección de contacto. Se copia en Resend → Webhooks.",
+    siFalta: "Los mensajes llegan igual al buzón de Resend, pero no recibes aviso.",
+  },
   // ── Operación ──
   {
     nombre: "NEXT_PUBLIC_APP_URL",

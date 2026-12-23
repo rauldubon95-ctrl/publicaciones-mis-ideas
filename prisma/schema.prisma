@@ -492,7 +492,7 @@ model PedidoContenido {
 // intentamos insertar su eventId aquí; si ya existe, lo ignoramos.
 model WebhookEventoProcesado {
   eventId     String   @id
-  proveedor   String   // "paypal"
+  proveedor   String   // "paypal" o "resend"
   tipoEvento  String?  // "PAYMENT.CAPTURE.COMPLETED", etc.
   procesadoAt DateTime @default(now())
 

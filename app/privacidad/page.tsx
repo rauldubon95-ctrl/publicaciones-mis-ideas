@@ -165,6 +165,8 @@ export default function PrivacidadPage() {
             yo no los veo ni los guardo.
           </li>
           <li><strong>Resend</strong> — envía los correos (accesos, confirmaciones, boletín) y recibe los que me escribes a la dirección de contacto.</li>
+          <li><strong>Google (Gmail)</strong> — ahí me llegan los avisos del sitio: compras, donaciones, cotizaciones y quién me
+            escribió, con el asunto pero sin el mensaje.</li>
           <li><strong>Supabase</strong> — aloja la base de datos y los archivos. Sus servidores están en el este de EE. UU.</li>
           <li><strong>Vercel</strong> — aloja el sitio. Sus funciones corren en el este de EE. UU.</li>
           <li><strong>Cloudflare</strong> — ejecuta el asistente de IA y guarda sus índices y los aportes.</li>

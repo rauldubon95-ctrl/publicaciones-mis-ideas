@@ -2,6 +2,7 @@
 // Usan una base local que se crea y se borra sola, y PayPal, Resend y el almacén de mentira (entorno.ts).
 
 import assert from "node:assert/strict";
+import { createHmac } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { after, before, beforeEach, describe, test } from "node:test";
@@ -10,7 +11,7 @@ import { Prisma, type PrismaClient } from "@prisma/client";
 import { LIMITE_DESCARGAS, VENTANA_ACCESO_DIAS } from "@/lib/accesoComun";
 import { restaurar } from "@/scripts/restaurar-respaldo";
 import {
-  apagar, arrancar, borrarBase, CLAVE_ADMIN, crearBase, destino, esperar, FIRMA_BUENA, registroDelSitio, servicios,
+  apagar, arrancar, borrarBase, CLAVE_ADMIN, CLAVE_AVISOS_CORREO, crearBase, destino, esperar, FIRMA_BUENA, registroDelSitio, servicios,
   visitante, type Visitante,
 } from "./entorno";
 
@@ -58,7 +59,7 @@ after(async () => {
 });
 beforeEach(() => {
   servicios.ordenes.length = servicios.capturas.length = servicios.correos.length = 0;
-  servicios.paypalCaido = false;
+  servicios.paypalCaido = servicios.resendCaido = false;
   servicios.estadoCaptura = "COMPLETED";
   servicios.archivoIlegible = "";
 });
@@ -282,6 +283,70 @@ test("el sitio muestra la dirección pública de contacto, no la de avisos inter
   const { customId, email } = await comprar(PRODUCTOS[0]);
   await avisoPayPal("COMPLETED", customId);
   assert.equal([correosPara(email)[0].reply_to].flat()[0], publica);
+});
+
+describe("Aviso de mensajes nuevos en el buzón", () => {
+  const ADMIN = "administracion@ejemplo.org";
+  const PUBLICA = "contacto@rauldubon.org";
+  /** Lo que envía Resend cuando entra un correo, firmado como lo firma Resend. */
+  function entra(datos: Record<string, unknown> = {}, { id = `msg_${++serie}`, hace = 0, tipo = "email.received", alterar = false, firmar = true } = {}) {
+    const cuerpo = { type: tipo, created_at: new Date().toISOString(), data: { email_id: "e1", from: "Ana <ana@ejemplo.org>", to: [PUBLICA], cc: [], bcc: [], received_for: [PUBLICA], subject: "Consulta", attachments: [], ...datos } };
+    const t = String(Math.floor(Date.now() / 1000) - hace);
+    const clave = Buffer.from(CLAVE_AVISOS_CORREO.slice("whsec_".length), "base64");
+    const firma = createHmac("sha256", clave).update(`${id}.${t}.${JSON.stringify(cuerpo)}`).digest("base64");
+    if (alterar) cuerpo.data.subject = "Otro asunto";
+    return visitante().pedir("/api/correo/entrante", {
+      json: cuerpo,
+      headers: firmar ? { "svix-id": id, "svix-timestamp": t, "svix-signature": `v1,${firma}` } : {},
+    });
+  }
+  beforeEach(async () => { await db.rateLimitDb.deleteMany(); });
+
+  test("avisa una sola vez, con remitente y asunto y sin código de quien escribe", async () => {
+    const id = `msg_${++serie}`;
+    const datos = { subject: "Hola <img src=x onerror=alert(1)>\r\nBcc: otro@ejemplo.org", attachments: [{ id: "a" }] };
+    assert.equal((await entra(datos, { id })).status, 200);
+    assert.equal((await entra(datos, { id })).status, 200);
+    const [aviso, ...mas] = correosPara(ADMIN);
+    assert.equal(mas.length, 0);
+    assert.ok(aviso.html?.includes("ana@ejemplo.org"));
+    assert.ok(!aviso.html?.includes("<img"));
+    assert.ok(!/[\r\n]/.test(aviso.subject));
+    assert.deepEqual([aviso.to].flat(), [ADMIN]);
+  });
+
+  test("rechaza lo que no trae la firma de Resend, viene alterado o es viejo", async () => {
+    for (const r of [await entra({}, { firmar: false }), await entra({}, { alterar: true }), await entra({}, { hace: 3600 })]) assert.equal(r.status, 401);
+    assert.equal(servicios.correos.length, 0);
+  });
+
+  test("no avisa de otros buzones, de otros eventos ni de los correos del propio sitio", async () => {
+    const otro = { to: ["otro@ejemplo.org"], received_for: ["otro@ejemplo.org"] };
+    for (const r of [await entra(otro), await entra({}, { tipo: "email.delivered" }), await entra({ from: "Sitio <pruebas@ejemplo.org>" }), await entra({ from: PUBLICA.toUpperCase() })]) assert.equal(r.status, 200);
+    assert.equal(servicios.correos.length, 0);
+  });
+
+  test("avisa también si la dirección va en copia o en copia oculta", async () => {
+    await entra({ to: ["otro@ejemplo.org"], cc: [PUBLICA], received_for: [] });
+    await entra({ to: ["otro@ejemplo.org"], received_for: [PUBLICA] });
+    assert.equal(correosPara(ADMIN).length, 2);
+  });
+
+  test("una avalancha de mensajes no gasta el cupo de correos", async () => {
+    for (let i = 0; i < 25; i++) assert.equal((await entra()).status, 200);
+    const avisos = correosPara(ADMIN);
+    assert.equal(avisos.length, 20);
+    assert.deepEqual(avisos.map((a) => a.html?.includes("último aviso")), [...Array(19).fill(false), true]);
+  });
+
+  test("si el aviso no sale, Resend lo reintenta y llega una vez", async () => {
+    const id = `msg_${++serie}`;
+    servicios.resendCaido = true;
+    assert.equal((await entra({}, { id })).status, 500);
+    servicios.resendCaido = false;
+    assert.equal((await entra({}, { id })).status, 200);
+    assert.equal(correosPara(ADMIN).length, 1);
+  });
 });
 
 describe("Acceso", () => {

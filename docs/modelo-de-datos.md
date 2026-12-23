@@ -60,7 +60,7 @@ Mapa de mantenimiento de la base de datos. La **fuente de verdad del modelo** es
 | `PedidoDashboard` | Compras de tableros, con el correo del comprador. | `app/api/admin/monetizacion/route.ts`, `app/api/admin/ventas-dashboards/[id]/reenviar/route.ts`, `app/api/admin/ventas-dashboards/route.ts`, `app/api/dashboard/comprar/route.ts` (+5) |
 | `Donacion` | Donaciones (monto y, si la persona lo da, nombre y correo). | `app/api/admin/donaciones/route.ts`, `app/api/admin/monetizacion/route.ts`, `app/api/donaciones/checkout/route.ts`, `app/api/donaciones/webhook/route.ts` (+2) |
 | `PedidoContenido` | Compras de artículos de pago, con el correo del comprador y su enlace de acceso. | `app/api/admin/compras/[id]/reenviar/route.ts`, `app/api/admin/compras/route.ts`, `app/api/admin/monetizacion/route.ts`, `app/api/comprar/route.ts` (+5) |
-| `WebhookEventoProcesado` | Avisos automáticos de PayPal ya procesados, para no aplicar dos veces el mismo pago. | `app/api/donaciones/webhook/route.ts`, `lib/estadoSistema.ts`, `lib/security.ts` |
+| `WebhookEventoProcesado` | Avisos automáticos de PayPal y de Resend ya procesados, para no aplicar dos veces el mismo pago ni repetir un aviso. | `app/api/correo/entrante/route.ts`, `app/api/donaciones/webhook/route.ts`, `lib/estadoSistema.ts`, `lib/security.ts` |
 | `PedidoLibro` | Compras de libros, con el correo del comprador, vigencia y descargas usadas. | `app/api/admin/monetizacion/route.ts`, `app/api/admin/ventas-libros/[id]/reenviar/route.ts`, `app/api/admin/ventas-libros/route.ts`, `app/api/donaciones/webhook/route.ts` (+5) |
 
 ### Cómics

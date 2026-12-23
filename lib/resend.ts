@@ -752,6 +752,51 @@ export async function enviarNotificacionCompraDashboard(
   }
 }
 
+// ─── Mensajes que llegan al buzón de contacto ─────────────────────────────────
+
+/** Comprueba la firma de un aviso de Resend y devuelve su contenido; lanza si no es auténtico. */
+export function verificarAvisoResend(cuerpo: string, firma: { id: string; timestamp: string; signature: string }, secreto: string) {
+  // La comprobación es local: no usa la llave de la API, pero el SDK exige que haya una.
+  return new Resend(process.env.RESEND_API_KEY || "re_sin_llave").webhooks.verify({ payload: cuerpo, headers: firma, webhookSecret: secreto });
+}
+
+const direccionDe = (remitente: string) => (/<([^<>]+)>\s*$/.exec(remitente)?.[1] ?? remitente).trim().toLowerCase();
+
+/** Lo que escribe el propio sitio: avisar de eso sería avisarse a sí mismo sin fin. */
+export const esCorreoDelSitio = (remitente: string) => [direccionDe(FROM), CORREO_CONTACTO].includes(direccionDe(remitente));
+
+/** Avisa a ADMIN_EMAIL de que alguien escribió. Lleva quién y el asunto, nunca el mensaje. */
+export async function enviarAvisoMensajeNuevo(remitente: string, asunto: string, adjuntos: number, ultimoDelDia: boolean): Promise<boolean> {
+  if (!process.env.RESEND_API_KEY || !process.env.ADMIN_EMAIL) return false;
+  const corto = (texto: string, n: number) => texto.replace(/\s+/g, " ").trim().slice(0, n);
+  const fila = (nombre: string, valor: string) =>
+    `<tr><td style="padding:8px 12px 8px 0;color:#71717a;vertical-align:top;">${nombre}</td><td style="padding:8px 0;color:#18181b;word-break:break-word;">${escapeHtml(valor)}</td></tr>`;
+  const html = baseLayout(`
+    <h1 style="font-size:22px;margin:0 0 16px;color:#18181b;">Le escribieron a ${CORREO_CONTACTO}</h1>
+    <table style="width:100%;border-collapse:collapse;font-size:15px;">
+      ${fila("De", corto(remitente, 200))}
+      ${fila("Asunto", corto(asunto, 200) || "(sin asunto)")}
+      ${adjuntos > 0 ? fila("Adjuntos", String(adjuntos)) : ""}
+    </table>
+    <p style="font-size:15px;color:#3f3f46;margin:20px 0 0;">Léalo y respóndalo en su panel de Resend, sección Inboxes. No responda a este aviso: su respuesta no le llegaría a esa persona.</p>
+    <p style="font-size:13px;color:#71717a;margin:12px 0 0;">El nombre y el asunto los escribe quien envía. Si no conoce a la persona, no abra enlaces ni adjuntos.</p>
+    ${ultimoDelDia ? `<p style="font-size:13px;color:#b45309;margin:12px 0 0;">Es el último aviso por ahora, para no gastar el cupo diario de correos. Pueden llegar más mensajes: revise el buzón.</p>` : ""}
+  `);
+  try {
+    const { error } = await enviarConResend({
+      from: FROM,
+      to: process.env.ADMIN_EMAIL,
+      subject: `✉️ Mensaje nuevo: ${corto(asunto, 120) || "(sin asunto)"}`,
+      html,
+      // Pide a los contestadores automáticos que no respondan.
+      headers: { "Auto-Submitted": "auto-generated", "X-Auto-Response-Suppress": "All" },
+    });
+    return !error;
+  } catch {
+    return false;
+  }
+}
+
 // ─── Respuesta a cotización (Fase 3) ─────────────────────────────────────────
 // El admin redacta cuerpo libre desde /admin/cotizaciones. Aquí solo envolvemos
 // con el baseLayout para mantener identidad visual. Devuelve messageId para

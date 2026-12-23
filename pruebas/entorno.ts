@@ -54,12 +54,14 @@ export const servicios = {
   correos: [] as Correo[],
   llamadasPaypalReal: 0,
   paypalCaido: false,
+  resendCaido: false,
   estadoCaptura: "COMPLETED",
   /** bucket → ruta → contenido */
   archivos: {} as Record<string, Record<string, Buffer>>,
   archivoIlegible: "",
 };
 export const FIRMA_BUENA = "firma-buena";
+export const CLAVE_AVISOS_CORREO = `whsec_${Buffer.from("clave-solo-de-prueba-0123456789").toString("base64")}`;
 let numeroDeOrden = 0;
 
 async function cuerpo(req: http.IncomingMessage): Promise<string> {
@@ -102,6 +104,7 @@ const falsos = http.createServer(async (req, res) => {
     }
   }
   if (ruta === "/resend/emails") {
+    if (servicios.resendCaido) return json(500, { name: "internal_server_error", message: "caído", statusCode: 500 });
     servicios.correos.push(JSON.parse(texto) as Correo);
     return json(200, { id: `correo-${servicios.correos.length}` });
   }
@@ -169,6 +172,7 @@ export async function arrancar(esquema: string): Promise<PrismaClient> {
       PAYPAL_CLIENT_SECRET: "secreto-de-prueba",
       PAYPAL_WEBHOOK_ID: "webhook-de-prueba",
       RESEND_API_KEY: "re_de_prueba",
+      RESEND_WEBHOOK_SECRET: CLAVE_AVISOS_CORREO,
       FROM_EMAIL: "pruebas@ejemplo.org",
       ADMIN_EMAIL: "administracion@ejemplo.org",
       SUPABASE_URL: dirFalsos,

@@ -354,3 +354,11 @@ las más instructivas.
   inofensivo: una compra solo pasa a pagada desde pendiente, y el correo con el enlace sale solo esa vez.
 - **También:** la página de regreso comprueba que la orden sea la de ese pedido antes de capturarla.
 - **Límite:** si la compra queda guardada y falla solo el correo, PayPal no reenvía; se usa «Reenviar enlace» en el panel.
+
+### 37. Un buzón público, y un aviso privado cuando entra un mensaje
+- **Contexto:** la dirección que se mostraba en el sitio era una personal.
+- **Decisión:** el público ve una sola dirección, que recibe un buzón de Resend. El sitio avisa a quien administra con
+  remitente y asunto; el mensaje se lee y se responde en Resend, para no revelar la dirección personal al contestar.
+- **Protecciones:** firma obligatoria, tope de avisos por día (comparten cupo con los enlaces de compra), sin avisos por los
+  correos del propio sitio y nada de la persona guardado en la base.
+- **Descartado:** reenviar el mensaje completo a otro correo.
