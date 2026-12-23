@@ -238,6 +238,18 @@ function hayValor(nombre: string): boolean {
   return typeof v === "string" && v.trim().length > 0;
 }
 
+// Las pone la plataforma, no el proyecto.
+const DE_LA_PLATAFORMA =
+  /^(VERCEL|NOW_|AWS_|LAMBDA_|NODE_|NPM_|NEXT_(?!PUBLIC_)|TURBO|NX_|LD_|LC_|OTEL_|PRUEBAS_|PATH$|HOME$|PWD$|OLDPWD$|SHLVL$|LANG$|TZ$|HOSTNAME$|PORT$|USER$|LOGNAME$|SHELL$|TERM$|TMPDIR$|CI$)/;
+
+/** Nombres (nunca valores) de variables que existen en el servidor y el código no usa. */
+export function variablesSinUso(entorno: Record<string, string | undefined> = process.env): string[] {
+  const conocidas = new Set(DEFINICIONES.flatMap((d) => [d.nombre, ...(d.alternativas ?? [])]));
+  return Object.keys(entorno)
+    .filter((n) => /^[A-Z][A-Z0-9_]*$/.test(n) && !conocidas.has(n) && !DE_LA_PLATAFORMA.test(n))
+    .sort();
+}
+
 export function estadoConfiguracion(): VariableEstado[] {
   return DEFINICIONES.map((d) => ({
     nombre: d.nombre,

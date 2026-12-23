@@ -362,3 +362,13 @@ las más instructivas.
 - **Protecciones:** firma obligatoria, tope de avisos por día (comparten cupo con los enlaces de compra), sin avisos por los
   correos del propio sitio y nada de la persona guardado en la base.
 - **Descartado:** reenviar el mensaje completo a otro correo.
+
+### 38. Las infografías viven en Cómics y se publican solas en su fecha
+- **Contexto:** una serie de 52 infografías para 2027, una por semana, de acceso abierto. Con pocos suscriptores, enviarlas por
+  correo aportaba menos que enriquecer una sección que ya existe.
+- **Decisión:** son cómics con `tipo = "infografia"` dentro de `/comics`, sin página nueva en el menú. Cada una lleva la imagen
+  y su texto como texto de verdad: se lee en el teléfono, lo encuentran los buscadores y sirve con lector de pantalla.
+- **Sin tarea programada:** la fecha se compara al mostrar la página, así que no hay un proceso que pueda fallar. Antes de su
+  fecha, o sin imagen, para el público no existe (ni en la lista, ni en el mapa del sitio, ni el título en la pestaña).
+- **Carga:** `/admin/comics/infografias` recibe juntos el archivo de textos y las imágenes, y las empareja por número.
+- **Descartado:** el envío semanal por correo y subir además la versión larga como imagen (repetía el texto en letra pequeña).

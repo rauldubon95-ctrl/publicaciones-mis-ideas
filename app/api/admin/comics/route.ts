@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidateTag } from "next/cache";
 import { isAdminAuthorized, unauthorizedResponse } from "@/lib/adminAuth";
 import { prisma } from "@/lib/prisma";
 import { toSlug } from "@/lib/utils";
@@ -8,6 +9,7 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   if (!(await isAdminAuthorized())) return unauthorizedResponse();
   const comics = await prisma.comic.findMany({
+    where: { tipo: "comic" },
     orderBy: { creadoAt: "desc" },
     include: { _count: { select: { paginas: true } } },
   });
@@ -34,5 +36,6 @@ export async function POST(req: NextRequest) {
   const comic = await prisma.comic.create({
     data: { titulo, slug, descripcion, publicado: !!publicado },
   });
+  revalidateTag("comics", { expire: 0 });
   return NextResponse.json(comic, { status: 201 });
 }

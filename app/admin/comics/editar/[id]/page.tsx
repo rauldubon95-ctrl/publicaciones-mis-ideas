@@ -2,9 +2,16 @@
 import { useEffect, useState, useRef } from "react";
 import { useRouter, useParams } from "next/navigation";
 import Link from "next/link";
+import { subirPaginaComic } from "@/lib/subirPaginaComic";
+import { TEMAS } from "@/lib/infografias";
 
 interface Pagina { id: string; imageUrl: string; orden: number; caption: string | null }
-interface Comic  { id: string; titulo: string; descripcion: string; publicado: boolean }
+interface Comic  {
+  id: string; titulo: string; descripcion: string; publicado: boolean;
+  tipo: string; tema: string | null; publicarAt: string | null; contenido: string | null; textoAlternativo: string | null;
+}
+// El campo de fecha trabaja en la hora de El Salvador (UTC−6, sin horario de verano).
+const aHoraLocal = (iso: string) => new Date(Date.parse(iso) - 6 * 3_600_000).toISOString().slice(0, 16);
 
 export default function EditarComicPage() {
   const router = useRouter();
@@ -20,6 +27,12 @@ export default function EditarComicPage() {
   const [descripcion, setDescripcion] = useState("");
   const [publicado, setPublicado] = useState(false);
   const [guardando, setGuardando] = useState(false);
+  const [errorGuardar, setErrorGuardar] = useState("");
+  // Solo infografías
+  const [tema, setTema] = useState("");
+  const [publicarAt, setPublicarAt] = useState("");
+  const [contenido, setContenido] = useState("");
+  const [textoAlternativo, setTextoAlternativo] = useState("");
 
   // Upload de imagen
   const fileRef = useRef<HTMLInputElement>(null);
@@ -37,11 +50,12 @@ export default function EditarComicPage() {
       .catch(() => setStorageOk(false));
 
     Promise.all([
-      fetch(`/api/admin/comics`).then((r) => r.json()),
+      fetch(`/api/admin/comics/${id}`).then((r) => (r.ok ? r.json() : null)),
       fetch(`/api/admin/comics/${id}/paginas`).then((r) => r.json()),
-    ]).then(([todos, pags]) => {
-      const c = (todos as Comic[]).find((x) => x.id === id);
+    ]).then(([c, pags]: [Comic | null, Pagina[]]) => {
       if (!c) { router.replace("/admin/comics"); return; }
+      setTema(c.tema ?? ""); setPublicarAt(c.publicarAt ? aHoraLocal(c.publicarAt) : "");
+      setContenido(c.contenido ?? ""); setTextoAlternativo(c.textoAlternativo ?? "");
       setComic(c); setTitulo(c.titulo); setDescripcion(c.descripcion); setPublicado(c.publicado);
       setPaginas(pags);
     }).finally(() => setCargando(false));
@@ -49,13 +63,15 @@ export default function EditarComicPage() {
 
   async function handleGuardar(e: React.FormEvent) {
     e.preventDefault();
-    setGuardando(true);
-    await fetch(`/api/admin/comics/${id}`, {
+    setGuardando(true); setErrorGuardar("");
+    const infografia = comic?.tipo === "infografia" ? { tema, publicarAt: `${publicarAt}:00-06:00`, contenido, textoAlternativo } : {};
+    const res = await fetch(`/api/admin/comics/${id}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ titulo, descripcion, publicado }),
-    });
+      body: JSON.stringify({ titulo, descripcion, publicado, ...infografia }),
+    }).catch(() => null);
     setGuardando(false);
+    if (!res?.ok) { setErrorGuardar((await res?.json().catch(() => null))?.error ?? "No se pudo guardar."); return; }
     setComic((prev) => prev ? { ...prev, titulo, descripcion, publicado } : prev);
   }
 
@@ -65,45 +81,12 @@ export default function EditarComicPage() {
     setSubiendo(true); setErrorUpload("");
 
     try {
-      // Paso 1: pedir URL firmada al servidor (petición pequeña, sin archivo)
-      const presignRes = await fetch(`/api/admin/comics/${id}/presigned-url`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ nombre: file.name, tipo: file.type }),
+      // Un PDF se marca con caption="__pdf__" para abrirlo con el visor (ver app/comics/[slug]/page.tsx).
+      const nueva: Pagina = await subirPaginaComic(id, file, {
+        caption: file.type === "application/pdf" ? "__pdf__" : caption,
+        reemplazar: comic?.tipo === "infografia",
       });
-      if (!presignRes.ok) {
-        const d = await presignRes.json();
-        throw new Error(d.error ?? "No se pudo obtener URL de subida");
-      }
-      const { signedUrl, publicUrl } = await presignRes.json();
-
-      // Paso 2: subir el archivo DIRECTAMENTE a Supabase desde el navegador
-      // (no pasa por Vercel, sin límite de tamaño)
-      const uploadRes = await fetch(signedUrl, {
-        method: "PUT",
-        headers: { "Content-Type": file.type },
-        body: file,
-      });
-      if (!uploadRes.ok) throw new Error("Error al subir la imagen a Supabase");
-
-      // Paso 3: guardar la URL pública en la base de datos.
-      // Si el archivo subido es un PDF, forzamos caption="__pdf__" para que
-      // el frontend detecte el modo visor PDF (ver app/comics/[slug]/page.tsx).
-      // La URL de un PDF también termina en .pdf, así que la detección funciona
-      // en ambos sentidos.
-      const esPdf = file.type === "application/pdf";
-      const captionFinal = esPdf ? "__pdf__" : caption;
-      const saveRes = await fetch(`/api/admin/comics/${id}/paginas`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ imageUrl: publicUrl, caption: captionFinal }),
-      });
-      if (!saveRes.ok) {
-        const d = await saveRes.json();
-        throw new Error(d.error ?? "Error al guardar la página");
-      }
-
-      const nueva = await saveRes.json();
+      if (comic?.tipo === "infografia") setPaginas([]);
       setPaginas((prev) => [...prev, nueva]);
       setCaption("");
     } catch (err) {
@@ -149,6 +132,31 @@ export default function EditarComicPage() {
             <label className={labelClass}>Descripción *</label>
             <textarea value={descripcion} onChange={(e) => setDescripcion(e.target.value)} required rows={2} className="input resize-none" />
           </div>
+          {comic.tipo === "infografia" && (
+            <>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="inf-tema" className={labelClass}>Tema</label>
+                  <select id="inf-tema" value={tema} onChange={(e) => setTema(e.target.value)} required className="input">
+                    {TEMAS.map((t) => <option key={t.slug}>{t.nombre}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="inf-fecha" className={labelClass}>Se publica (hora de El Salvador)</label>
+                  <input id="inf-fecha" type="datetime-local" value={publicarAt} onChange={(e) => setPublicarAt(e.target.value)} required className="input" />
+                </div>
+              </div>
+              <div>
+                <label htmlFor="inf-texto" className={labelClass}>Texto que acompaña a la imagen</label>
+                <textarea id="inf-texto" value={contenido} onChange={(e) => setContenido(e.target.value)} rows={14} maxLength={20000} className="input text-sm" />
+              </div>
+              <div>
+                <label htmlFor="inf-alt" className={labelClass}>Descripción de la imagen para lectores de pantalla</label>
+                <textarea id="inf-alt" value={textoAlternativo} onChange={(e) => setTextoAlternativo(e.target.value)} rows={3} maxLength={1500} className="input text-sm" />
+              </div>
+            </>
+          )}
+          {errorGuardar && <p role="alert" className="rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{errorGuardar}</p>}
           <div className="flex items-center justify-between">
             <label className="flex items-center gap-3 cursor-pointer select-none">
               <div onClick={() => setPublicado(!publicado)}

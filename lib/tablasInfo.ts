@@ -48,7 +48,7 @@ export const TABLAS: Record<string, InfoTabla> = {
   Tablero: { area: "Libros, recursos y tableros", descripcion: "Tableros y plantillas de Excel, gratuitos o de pago." },
 
   // ── Cómics ──
-  Comic: { area: "Cómics", descripcion: "Tiras e historietas." },
+  Comic: { area: "Cómics", descripcion: "Tiras, historietas e infografías, con su fecha de publicación." },
   PaginaComic: { area: "Cómics", descripcion: "Las páginas (imágenes) de cada cómic, en orden." },
 
   // ── Ventas y donaciones ──

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidateTag } from "next/cache";
 import { isAdminAuthorized, unauthorizedResponse } from "@/lib/adminAuth";
 import { prisma } from "@/lib/prisma";
 import { eliminarImagen } from "@/lib/supabase-admin";
@@ -22,7 +23,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const { id } = await params;
 
   const body = await req.json().catch(() => null);
-  const { imageUrl, caption } = (body ?? {}) as { imageUrl?: string; caption?: string };
+  const { imageUrl, caption, reemplazar } = (body ?? {}) as { imageUrl?: string; caption?: string; reemplazar?: boolean };
 
   const supabaseHost = process.env.NEXT_PUBLIC_SUPABASE_URL
     ? new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).hostname
@@ -34,19 +35,25 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     return NextResponse.json({ error: "URL de imagen inválida" }, { status: 400 });
   }
 
-  const ultimo = await prisma.paginaComic.findFirst({
+  const anteriores = await prisma.paginaComic.findMany({
     where: { comicId: id },
-    orderBy: { orden: "desc" },
+    orderBy: { orden: "asc" },
   });
 
   const pagina = await prisma.paginaComic.create({
     data: {
       comicId: id,
       imageUrl,
-      orden: (ultimo?.orden ?? 0) + 1,
+      orden: reemplazar === true ? 1 : (anteriores.at(-1)?.orden ?? 0) + 1,
       caption: caption?.trim().slice(0, 300) ?? null,
     },
   });
+  // Las infografías tienen una sola imagen: la anterior se quita cuando la nueva ya está guardada.
+  if (reemplazar === true && anteriores.length > 0) {
+    await prisma.paginaComic.deleteMany({ where: { id: { in: anteriores.map((p) => p.id) } } });
+    await Promise.allSettled(anteriores.map((p) => eliminarImagen(p.imageUrl)));
+  }
+  revalidateTag("comics", { expire: 0 });
   return NextResponse.json(pagina, { status: 201 });
 }
 
@@ -75,5 +82,6 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
     )
   );
 
+  revalidateTag("comics", { expire: 0 });
   return NextResponse.json({ ok: true });
 }
