@@ -3,6 +3,9 @@
   "installCommand": "npm ci",
   "framework": "nextjs",
   "regions": ["iad1"],
+  "functions": {
+    "app/**/*": { "maxDuration": 300 }
+  },
   "git": {
     "deploymentEnabled": {
       "main": true,

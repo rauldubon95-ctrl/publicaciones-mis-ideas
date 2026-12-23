@@ -5,7 +5,6 @@ import { syncPublicacionToD1 } from "@/lib/d1Sync";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
-export const maxDuration = 60;
 
 type Ctx = { params: Promise<{ id: string }> };
 

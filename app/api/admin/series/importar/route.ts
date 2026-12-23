@@ -4,7 +4,6 @@ import { ErrorSeries, importarCapitulos, invalidarCacheSeries, parsearImportacio
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
-export const maxDuration = 60;
 
 // POST — crea la serie (si es nueva) y sus textos COMO BORRADORES, ya ordenados y con sus
 // rótulos y secciones. No publica, no avisa a los suscriptores y no toca el asistente:

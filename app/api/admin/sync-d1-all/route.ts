@@ -3,8 +3,6 @@ import { isAdminAuthorized, unauthorizedResponse } from "@/lib/adminAuth";
 import { prisma } from "@/lib/prisma";
 import { syncPublicacionToD1 } from "@/lib/d1Sync";
 
-// La sincronización masiva puede tardar (ahora cada artículo también se fragmenta).
-export const maxDuration = 60;
 export const dynamic = "force-dynamic";
 
 const CONCURRENCIA = 4;

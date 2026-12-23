@@ -5,7 +5,6 @@ import { analizarCapitulo } from "@/lib/importarSerie";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
-export const maxDuration = 30;
 
 // Las funciones de Vercel aceptan cuerpos de hasta 4,5 MB; se deja margen. Un capítulo
 // de Word normal pesa decenas de KB: esto solo atrapa archivos con imágenes enormes.

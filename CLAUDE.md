@@ -77,6 +77,8 @@ fallo del código.
 1. **Una rama por sesión** y verifica la rama activa (`git branch --show-current`).
 2. **No mezcles ni empujes a `main` sin OK explícito del usuario**: Vercel y Cloudflare
    despliegan solos. El Worker se redespliega cuando cambia `workers/sociologia/**`.
+   **Junta los cambios y publica una vez**: cada publicación o redespliegue guarda otra copia (~84 MB) y el plan gratuito
+   tiene tope. Por lo mismo, ninguna ruta declara `maxDuration`: el límite es uno solo, en `vercel.json` (decisión 43).
 3. **Migraciones primero.** Si el código nuevo lee columnas nuevas, la migración SQL se
    aplica *antes* del despliegue. Escríbelas aditivas e idempotentes y ensáyalas dos
    veces en una base local.

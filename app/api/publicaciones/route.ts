@@ -6,9 +6,6 @@ import { checkRateLimitDb, getIp } from "@/lib/security";
 import { ErrorSeries, aplicarAsignacion, invalidarCacheSeries, parsearAsignacion } from "@/lib/seriesAdmin";
 import { programarAvisoNuevaPublicacion } from "@/lib/notificaciones";
 
-// El aviso a suscriptores puede tardar unos segundos (se envía después de responder).
-export const maxDuration = 60;
-
 const MAX_LIMIT = 100;
 const DEFAULT_LIMIT = 50;
 
