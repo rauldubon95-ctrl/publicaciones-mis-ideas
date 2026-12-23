@@ -1,5 +1,6 @@
 import { Resend } from "resend";
 import { conTimeout } from "@/lib/timeout";
+import { CORREO_CONTACTO } from "@/lib/contacto";
 
 // Instanciación perezosa del cliente Resend. El SDK lanza ("Missing API key") si
 // se construye sin API key, lo que rompía `next build` al recolectar page data en
@@ -17,7 +18,8 @@ function getResend(): Resend {
 // captura en su try/catch y traduce a `false` (o `{ ok: false }`). Evita que un
 // Resend lento deje colgada la respuesta del webhook/endpoint.
 function enviarConResend(opts: Parameters<Resend["emails"]["send"]>[0]) {
-  return conTimeout(getResend().emails.send(opts), 10_000, "envío de correo (Resend)");
+  // Los correos salen de una dirección que nadie lee: quien responda le escribe al buzón de contacto.
+  return conTimeout(getResend().emails.send({ replyTo: CORREO_CONTACTO, ...opts }), 10_000, "envío de correo (Resend)");
 }
 
 function escapeHtml(text: string): string {
@@ -31,7 +33,7 @@ function escapeHtml(text: string): string {
 
 const FROM = process.env.FROM_EMAIL ?? "Raúl Dubón <noreply@rauldubon.org>";
 const BASE_URL = process.env.NEXT_PUBLIC_APP_URL ?? "https://rauldubon.org";
-const ADMIN_EMAIL = process.env.ADMIN_EMAIL ?? "raul.dubon95@gmail.com";
+const ADMIN_EMAIL = process.env.ADMIN_EMAIL ?? CORREO_CONTACTO;
 // A dónde llega tu copia de cada aviso a suscriptores. Si no se define, va a ADMIN_EMAIL.
 const COPIA_AVISOS = process.env.COPIA_AVISOS_EMAIL?.trim() || ADMIN_EMAIL;
 

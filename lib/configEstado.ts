@@ -170,8 +170,8 @@ const DEFINICIONES: Definicion[] = [
     etiqueta: "Tu correo para avisos",
     grupo: "Correo",
     requerida: true,
-    paraQue: "A dónde te llegan las alertas, las ventas y las donaciones; también aparece como contacto en el aviso de privacidad.",
-    siFalta: "No te llegan las notificaciones.",
+    paraQue: "A dónde te llegan las alertas, las ventas y las donaciones. No se muestra en el sitio: la dirección pública es la de lib/contacto.ts.",
+    siFalta: "Las notificaciones van al buzón público de contacto.",
   },
   {
     nombre: "COPIA_AVISOS_EMAIL",

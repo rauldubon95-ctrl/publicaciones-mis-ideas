@@ -271,6 +271,19 @@ test("al volver de PayPal, una donación solo se confirma con su propia orden", 
   assert.equal(await estado(), "COMPLETADO");
 });
 
+test("el sitio muestra la dirección pública de contacto, no la de avisos internos, y las respuestas llegan a ella", async () => {
+  const publica = "contacto@rauldubon.org";
+  for (const ruta of ["/", "/privacidad", "/terminos", "/donar", "/recursos/recurso-de-pago"]) {
+    const html = await (await visitante().pedir(ruta)).text();
+    assert.ok(html.includes(`mailto:${publica}`), ruta);
+    assert.deepEqual([...new Set(html.match(/mailto:[^"?\\]+/g))], [`mailto:${publica}`], ruta);
+    assert.ok(!html.includes("administracion@ejemplo.org"), ruta);
+  }
+  const { customId, email } = await comprar(PRODUCTOS[0]);
+  await avisoPayPal("COMPLETED", customId);
+  assert.equal([correosPara(email)[0].reply_to].flat()[0], publica);
+});
+
 describe("Acceso", () => {
   const caducado = { expiraAccesoAt: new Date(Date.now() - DIA) };
 

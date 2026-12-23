@@ -42,7 +42,7 @@ export async function borrarBase(cliente: PrismaClient, esquema: string): Promis
 }
 
 // ── Servicios de mentira: PayPal, Resend y el almacén de archivos ──
-export interface Correo { to: string | string[]; subject: string; html?: string }
+export interface Correo { to: string | string[]; subject: string; html?: string; reply_to?: string | string[] }
 export interface OrdenPayPal {
   purchase_units: { amount: { currency_code: string; value: string }; custom_id?: string }[];
   payment_source: { paypal: { experience_context: { return_url: string } } };

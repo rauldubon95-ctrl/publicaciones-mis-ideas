@@ -1,6 +1,7 @@
 import Link from "next/link";
 import SubscriptionForm from "./SubscriptionForm";
 import { AUTOR } from "@/lib/autor";
+import { CORREO_CONTACTO } from "@/lib/contacto";
 
 const NAVEGACION = [
   { href: "/", label: "Inicio" },
@@ -81,7 +82,7 @@ export default function Footer() {
               </svg>
             </a>
             <a
-              href="mailto:raul.dubon95@gmail.com"
+              href={`mailto:${CORREO_CONTACTO}`}
               className="hover:text-white transition-colors"
               aria-label="Correo electrónico"
             >
