@@ -63,7 +63,7 @@ Plantilla completa en [`.env.example`](.env.example).
 | Admin | `ADMIN_PASSWORD`, `SESSION_SIGNING_SECRET` |
 | Worker de IA | `WORKER_URL`, `D1_SYNC_SECRET` |
 | Pagos | `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET`, `PAYPAL_ENV`, `PAYPAL_WEBHOOK_ID` |
-| Correo | `RESEND_API_KEY`, `FROM_EMAIL`, `ADMIN_EMAIL`, `COPIA_AVISOS_EMAIL` y `RESEND_WEBHOOK_SECRET` (opcionales) |
+| Correo | `RESEND_API_KEY`, `ADMIN_EMAIL`, `COPIA_AVISOS_EMAIL` y `RESEND_WEBHOOK_SECRET` (opcionales) |
 | Operación | `NEXT_PUBLIC_APP_URL`, `HEALTH_TOKEN`, `CRON_SECRET` |
 
 `SESSION_SIGNING_SECRET` y `D1_SYNC_SECRET` deben tener **el mismo valor en Vercel y en el
@@ -197,7 +197,7 @@ fallo del código.
     Todo formulario nuevo que recoja datos personales lleva `<AvisoRecoleccion />`. Los textos legales
     siguen siendo borradores (regla 14). Detalle en [`docs/privacidad-y-datos.md`](docs/privacidad-y-datos.md).
 32a. **La única dirección que ve el público es `CORREO_CONTACTO` (`lib/contacto.ts`)**, un buzón de Resend; también es
-    el «responder a» de todos los correos del sitio. `ADMIN_EMAIL` es interna: no la muestres en ninguna página.
+    el remitente (`REMITENTE`) y el «responder a» de todos los correos del sitio. `ADMIN_EMAIL` es interna: no la muestres en ninguna página.
     Cuando entra un mensaje, Resend llama a `/api/correo/entrante` (firma obligatoria) y el sitio avisa a `ADMIN_EMAIL` con
     remitente y asunto, **nunca con el mensaje**. Conserva el tope diario y el descarte de los correos del propio sitio
     (`esCorreoDelSitio`): sin eso, el sitio podría avisarse a sí mismo sin fin y agotar el cupo de correos.

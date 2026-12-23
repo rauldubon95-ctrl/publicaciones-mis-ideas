@@ -385,3 +385,8 @@ las más instructivas.
   facilita la suplantación. Tampoco se pone uno inventado: podría ser de otra persona y el aviso tiene que ser cierto.
 - **Domicilio:** se publica solo la localidad. El contacto es el correo público.
 - **Panel:** lo opcional ya no aparece como pendiente; queda en una lista plegada.
+
+### 41. Los correos salen de la dirección de contacto
+- **Contexto:** salían de una dirección «no responder», configurable con una variable de entorno. Quien los recibía veía una
+  dirección y respondía a otra, y un valor mal puesto podía dejar el sitio sin enviar.
+- **Decisión:** el remitente es la dirección pública de contacto, fija en `lib/contacto.ts`. Se quitó la variable.

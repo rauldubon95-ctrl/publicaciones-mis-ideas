@@ -158,14 +158,6 @@ const DEFINICIONES: Definicion[] = [
     siFalta: "No sale ningún correo.",
   },
   {
-    nombre: "FROM_EMAIL",
-    etiqueta: "Remitente de los correos",
-    grupo: "Correo",
-    requerida: false,
-    paraQue: "El nombre y la dirección que ve quien recibe tus correos.",
-    siFalta: "Los correos salen igual, con el remitente que trae el código.",
-  },
-  {
     nombre: "ADMIN_EMAIL",
     etiqueta: "Tu correo para avisos",
     grupo: "Correo",

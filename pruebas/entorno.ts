@@ -42,7 +42,7 @@ export async function borrarBase(cliente: PrismaClient, esquema: string): Promis
 }
 
 // ── Servicios de mentira: PayPal, Resend y el almacén de archivos ──
-export interface Correo { to: string | string[]; subject: string; html?: string; reply_to?: string | string[] }
+export interface Correo { from: string; to: string | string[]; subject: string; html?: string; reply_to?: string | string[] }
 export interface OrdenPayPal {
   purchase_units: { amount: { currency_code: string; value: string }; custom_id?: string }[];
   payment_source: { paypal: { experience_context: { return_url: string } } };
@@ -173,7 +173,6 @@ export async function arrancar(esquema: string): Promise<PrismaClient> {
       PAYPAL_WEBHOOK_ID: "webhook-de-prueba",
       RESEND_API_KEY: "re_de_prueba",
       RESEND_WEBHOOK_SECRET: CLAVE_AVISOS_CORREO,
-      FROM_EMAIL: "pruebas@ejemplo.org",
       ADMIN_EMAIL: "administracion@ejemplo.org",
       SUPABASE_URL: dirFalsos,
       NEXT_PUBLIC_SUPABASE_URL: dirFalsos,
