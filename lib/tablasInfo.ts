@@ -57,7 +57,7 @@ export const TABLAS: Record<string, InfoTabla> = {
   PedidoRecurso: { area: "Ventas y donaciones", descripcion: "Compras de recursos, con el correo del comprador.", personales: true },
   PedidoDashboard: { area: "Ventas y donaciones", descripcion: "Compras de tableros, con el correo del comprador.", personales: true },
   Donacion: { area: "Ventas y donaciones", descripcion: "Donaciones (monto y, si la persona lo da, nombre y correo).", personales: true },
-  WebhookEventoProcesado: { area: "Ventas y donaciones", descripcion: "Avisos automáticos de PayPal ya procesados, para no aplicar dos veces el mismo pago." },
+  WebhookEventoProcesado: { area: "Ventas y donaciones", descripcion: "Avisos automáticos de PayPal y de Resend ya procesados, para no aplicar dos veces el mismo pago ni repetir un aviso." },
 
   // ── Servicios y cotizaciones ──
   Servicio: { area: "Servicios y cotizaciones", descripcion: "Los servicios de consultoría que ofreces." },

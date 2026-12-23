@@ -47,7 +47,7 @@ export interface EstadoWebhookPaypal {
 export async function estadoWebhookPaypal(): Promise<EstadoWebhookPaypal> {
   const desde = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000);
   const [avisos, libros, recursos, tableros, contenido, donaciones] = await Promise.all([
-    prisma.webhookEventoProcesado.count(),
+    prisma.webhookEventoProcesado.count({ where: { proveedor: "paypal" } }),
     prisma.pedidoLibro.count({ where: { estado: "COMPLETADO", completadoAt: { gte: desde } } }),
     prisma.pedidoRecurso.count({ where: { estado: "COMPLETADO", completadoAt: { gte: desde } } }),
     prisma.pedidoDashboard.count({ where: { estado: "COMPLETADO", completadoAt: { gte: desde } } }),

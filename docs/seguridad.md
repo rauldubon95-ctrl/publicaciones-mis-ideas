@@ -56,6 +56,10 @@ un proyecto desarrollado con asistencia de IA. Para reportar un problema, ver
 - Accesos con caducidad y, para descargas, tope por pedido; enlaces de acceso de un solo
   propósito enviados al correo del comprador.
 
+### Correo
+- El dominio publica SPF, DKIM y DMARC con reportes, para detectar mensajes que se hagan pasar por el sitio.
+- Los avisos de correo entrante exigen la firma de Resend y tienen tope diario (decisión 37).
+
 ### Asistente de IA
 - Detección de intentos de manipulación del modelo (*prompt injection*) antes de llegar a él.
 - Corpus restringido por lista blanca; el contenido de pago nunca se indexa.
