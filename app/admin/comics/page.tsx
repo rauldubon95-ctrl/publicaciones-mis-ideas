@@ -33,7 +33,8 @@ export default function AdminComicsPage() {
           <h1 className="text-3xl font-serif font-semibold text-zinc-900">Cómics</h1>
           <p className="text-zinc-400 text-sm mt-1">{comics.length} cómic{comics.length !== 1 ? "s" : ""}</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap justify-end gap-2">
+          <Link href="/admin/comics/infografias" className="btn-secondary">Infografías</Link>
           <Link href="/admin/comics/nueva" className="btn-primary">Nuevo cómic</Link>
           <Link href="/admin" className="btn-secondary">← Admin</Link>
         </div>

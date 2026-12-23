@@ -246,6 +246,12 @@ fallo del código.
     `OPCIONES_NOTAS_AL_PIE` (`lib/markdownSeguro.ts`) en el artículo y en la vista PDF, que ahora usa
     `remark-gfm`. Un texto admite hasta 100 000 caracteres.
 
+### Infografías
+39. **Son cómics con `tipo = "infografia"`** (`lib/infografias.ts`) y viven en `/comics`; no abras otra sección. Toda consulta
+    pública de `Comic` filtra con `comicVisible()` (publicado, con imagen y con `publicarAt` ya cumplida); si el resultado
+    queda en caché, compara la fecha al mostrarlo. Tras cambiar un cómic, `revalidateTag("comics", { expire: 0 })`. Se cargan en
+    `/admin/comics/infografias`. No se avisan por correo.
+
 ## 6. Comandos
 
 ```bash

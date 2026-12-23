@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { isAdminAuthorized } from "@/lib/adminAuth";
-import { estadoConfiguracion, GRUPO_PRIVACIDAD } from "@/lib/configEstado";
+import { estadoConfiguracion, GRUPO_PRIVACIDAD, variablesSinUso } from "@/lib/configEstado";
 import { chequearDependencias, type EstadoDependencia } from "@/lib/healthChecks";
 import { estadoTablas, estadoWebhookPaypal } from "@/lib/estadoSistema";
 import { AREAS } from "@/lib/tablasInfo";
@@ -43,6 +43,7 @@ export default async function ConfiguracionAdminPage() {
   if (!(await isAdminAuthorized())) redirect("/admin/login");
 
   const variables = estadoConfiguracion();
+  const sinUso = variablesSinUso();
   const [salud, tablas, paypal] = await Promise.all([
     chequearDependencias(),
     estadoTablas().catch(() => []),
@@ -242,6 +243,26 @@ export default async function ConfiguracionAdminPage() {
               </div>
             ))}
           </div>
+        </details>
+        <details className="mt-3">
+          <summary className="text-sm font-semibold text-zinc-700 cursor-pointer select-none">
+            Datos que están en Vercel y el sitio no usa ({sinUso.length})
+          </summary>
+          {sinUso.length === 0 ? (
+            <p className="mt-2 text-xs text-zinc-500">Ninguno: todo lo que hay se usa.</p>
+          ) : (
+            <>
+              <p className="mt-2 text-xs text-zinc-500">
+                Solo se ven los nombres. El código no lee ninguno de estos. Los que empiezan por <code>POSTGRES</code> o{" "}
+                <code>SUPABASE</code> suele ponerlos la integración de Supabase: si es así, se quitan desde la integración, no uno por uno.
+              </p>
+              <ul className="mt-2 flex flex-wrap gap-2">
+                {sinUso.map((n) => (
+                  <li key={n} className="rounded border border-zinc-200 bg-white px-2 py-1"><code className="text-xs break-all text-zinc-700">{n}</code></li>
+                ))}
+              </ul>
+            </>
+          )}
         </details>
       </section>
 

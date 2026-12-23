@@ -241,6 +241,13 @@ model Comic {
   slug          String        @unique
   descripcion   String
   publicado     Boolean       @default(false)
+  tipo          String        @default("comic") // "comic" o "infografia"
+  // Solo infografías (lib/infografias.ts)
+  tema          String?
+  numero        Int?          // orden en la serie; empareja la ficha con su imagen
+  publicarAt    DateTime?     // null = visible en cuanto se publica
+  contenido     String?       // texto que acompaña a la imagen (Markdown)
+  textoAlternativo String?    // descripción de la imagen para lectores de pantalla
   creadoAt      DateTime      @default(now())
   actualizadoAt DateTime      @updatedAt
   paginas       PaginaComic[]

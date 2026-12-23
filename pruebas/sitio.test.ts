@@ -9,6 +9,7 @@ import { after, before, beforeEach, describe, test } from "node:test";
 import JSZip from "jszip";
 import { Prisma, type PrismaClient } from "@prisma/client";
 import { LIMITE_DESCARGAS, VENTANA_ACCESO_DIAS } from "@/lib/accesoComun";
+import { variablesSinUso } from "@/lib/configEstado";
 import { restaurar } from "@/scripts/restaurar-respaldo";
 import {
   apagar, arrancar, borrarBase, CLAVE_ADMIN, CLAVE_AVISOS_CORREO, crearBase, destino, esperar, FIRMA_BUENA, registroDelSitio, servicios,
@@ -461,7 +462,7 @@ describe("Administración", () => {
       );
       assert.deepEqual(abiertas.filter(Boolean), []);
     }
-    for (const pagina of ["configuracion", "juego", "nueva", "recursos/titulos", "series/importar", "editar/art-pago"]) {
+    for (const pagina of ["configuracion", "juego", "nueva", "comics/infografias", "recursos/titulos", "series/importar", "editar/art-pago"]) {
       assert.equal(destino(await cerrada.pedir(`/admin/${pagina}`)), "/admin/login", pagina);
     }
   });
@@ -474,6 +475,91 @@ describe("Administración", () => {
     assert.equal(nuevo.descargas, 0);
     assert.ok(nuevo.expiraAccesoAt! > new Date(Date.now() + (VENTANA_ACCESO_DIAS - 1) * DIA));
   });
+});
+
+describe("Infografías", () => {
+  const ficha = (numero: number, dias: number, cambios: Record<string, unknown> = {}) => ({
+    numero, titulo: `Infografía de prueba ${numero}`, descripcion: `Bajada ${numero}`, tema: "Político",
+    publicarAt: new Date(Date.now() + dias * DIA).toISOString(),
+    contenido: `## La idea\n\nTexto legible ${numero}.\n\n<script>alert(1)</script>`, textoAlternativo: `Dibujo ${numero}`, ...cambios,
+  });
+  const cargar = async (admin: Visitante, fichas: unknown[]) => admin.pedir("/api/admin/comics/infografias", { json: { fichas } });
+  const ruta = (n: number) => `/comics/infografia-de-prueba-${n}`;
+  const conImagen = async (n: number) => {
+    const { id } = await db.comic.findUniqueOrThrow({ where: { slug: `infografia-de-prueba-${n}` } });
+    await db.paginaComic.create({ data: { comicId: id, orden: 1, imageUrl: `https://almacen.ejemplo.org/${n}.png` } });
+    return id;
+  };
+  beforeEach(async () => { await db.comic.deleteMany(); });
+
+  test("cada una aparece en su fecha y con su imagen; antes no existe para el público", async () => {
+    const admin = await entrar();
+    const fichas = [ficha(1, -1), ficha(2, 3), ficha(3, -1)]; // publicada, programada y sin imagen
+    assert.deepEqual(await (await cargar(admin, fichas)).json(), { creadas: 3, actualizadas: 0 });
+    await conImagen(1);
+    await conImagen(2);
+    await cargar(admin, fichas);
+
+    const quien = visitante();
+    const [lista, mapa] = await Promise.all(["/comics", "/sitemap.xml"].map(async (u) => (await quien.pedir(u)).text()));
+    for (const html of [lista, mapa]) {
+      assert.ok(html.includes("infografia-de-prueba-1"));
+      assert.ok(!html.includes("infografia-de-prueba-2") && !html.includes("infografia-de-prueba-3"));
+    }
+    const abierta = await quien.pedir(ruta(1));
+    const html = await abierta.text();
+    assert.equal(abierta.status, 200);
+    assert.ok(html.includes("Texto legible 1.") && html.includes('alt="Dibujo 1"'));
+    assert.ok(!html.includes("<script>alert(1)"));
+    for (const n of [2, 3]) {
+      const r = await quien.pedir(ruta(n));
+      assert.equal(r.status, 404);
+      assert.ok(!(await r.text()).includes(`Infografía de prueba ${n}`), "el título no se adelanta");
+    }
+    const previa = await (await admin.pedir(ruta(2))).text();
+    assert.ok(previa.includes("Solo usted la ve.") && previa.includes("Texto legible 2."));
+  });
+
+  test("el archivo entra completo o no entra, y no pisa un cómic", async () => {
+    const admin = await entrar();
+    await db.comic.create({ data: { titulo: "Mi cómic", slug: "mi-comic", descripcion: "x", publicado: true } });
+    const malas: Record<string, unknown>[] = [{ tema: "Otro" }, { publicarAt: "mañana" }, { contenido: "" }, { numero: 0 }, { titulo: "" }, { titulo: "Infografía de prueba 1" }];
+    for (const m of malas) assert.equal((await cargar(admin, [ficha(1, 1), ficha(2, 1, m)])).status, 400, JSON.stringify(m));
+    assert.equal((await cargar(admin, [ficha(1, 1), ficha(2, 1, { titulo: "Mi cómic" })])).status, 409);
+    assert.equal((await cargar(admin, [])).status, 400);
+    assert.equal(await db.comic.count(), 1);
+  });
+
+  test("volver a cargar actualiza el texto sin quitar la pausa; pausar no borra nada", async () => {
+    const admin = await entrar();
+    await cargar(admin, [ficha(1, -1)]);
+    const id = await conImagen(1);
+    const pausa = { titulo: "Infografía de prueba 1", descripcion: "Bajada 1", publicado: false };
+    assert.equal((await admin.pedir(`/api/admin/comics/${id}`, { method: "PUT", json: pausa })).status, 200);
+    assert.equal((await visitante().pedir(ruta(1))).status, 404);
+    await cargar(admin, [ficha(1, -1, { contenido: "Texto nuevo" })]);
+    const c = await db.comic.findUniqueOrThrow({ where: { id }, include: { paginas: true } });
+    assert.deepEqual([c.publicado, c.contenido, c.tema, c.paginas.length], [false, "Texto nuevo", "Político", 1]);
+    for (const malo of [{ tema: "Otro" }, { publicarAt: "nunca" }, { contenido: 5 }]) {
+      assert.equal((await admin.pedir(`/api/admin/comics/${id}`, { method: "PUT", json: { ...pausa, ...malo } })).status, 400);
+    }
+  });
+
+  test("subir otra vez la imagen reemplaza a la anterior y no acepta imágenes de otro sitio", async () => {
+    const admin = await entrar();
+    await cargar(admin, [ficha(1, -1)]);
+    const id = await conImagen(1);
+    const subir = (imageUrl: string) => admin.pedir(`/api/admin/comics/${id}/paginas`, { json: { imageUrl, reemplazar: true } });
+    assert.equal((await subir("https://otro.ejemplo.org/x.png")).status, 400);
+    const nueva = "https://127.0.0.1/storage/v1/object/public/comics/nueva.png";
+    assert.equal((await subir(nueva)).status, 201);
+    assert.deepEqual((await db.paginaComic.findMany({ where: { comicId: id } })).map((p) => [p.imageUrl, p.orden]), [[nueva, 1]]);
+  });
+});
+
+test("el panel muestra los nombres de las variables que sobran, nunca sus valores", () => {
+  const entorno = { DATABASE_URL: "a", SOBRANTE: "valor-secreto", VERCEL_URL: "b", NODE_ENV: "c", NEXT_PUBLIC_SOBRA: "d", AWS_REGION: "e", npm_config: "f" };
+  assert.deepEqual(variablesSinUso(entorno), ["NEXT_PUBLIC_SOBRA", "SOBRANTE"]);
 });
 
 describe("Visitas", () => {

@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import type { MetadataRoute } from "next";
 import { BASE_URL } from "@/lib/seo";
 import { obtenerSeries } from "@/lib/series";
+import { comicVisible } from "@/lib/infografias";
 
 export const dynamic = "force-dynamic";
 
@@ -27,7 +28,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       select: { slug: true, actualizadoAt: true },
     }),
     prisma.comic.findMany({
-      where: { publicado: true },
+      where: comicVisible(),
       select: { slug: true, actualizadoAt: true },
     }),
     prisma.recursoHtml.findMany({
