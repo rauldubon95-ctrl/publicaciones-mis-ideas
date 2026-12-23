@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { isAdminAuthorized } from "@/lib/adminAuth";
 import { estadoConfiguracion, variablesSinUso } from "@/lib/configEstado";
+import { REMITENTE } from "@/lib/contacto";
 import { chequearDependencias, type EstadoDependencia } from "@/lib/healthChecks";
 import { estadoTablas, estadoWebhookPaypal } from "@/lib/estadoSistema";
 import { AREAS } from "@/lib/tablasInfo";
@@ -62,7 +63,7 @@ export default async function ConfiguracionAdminPage() {
       nivel: presente("RESEND_API_KEY") ? "ok" : "mal",
       detalle:
         presente("RESEND_API_KEY")
-          ? "Configurado. No se prueba desde aquí para no enviar correos de verdad."
+          ? `Configurado. Quien recibe tus correos ve: ${REMITENTE}. No se prueba desde aquí para no enviar correos de verdad.`
           : "Falta la llave: no sale ningún correo.",
     },
     {

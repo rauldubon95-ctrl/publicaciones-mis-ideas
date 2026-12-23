@@ -287,6 +287,7 @@ test("el sitio muestra la dirección pública de contacto, no la de avisos inter
   const { customId, email } = await comprar(PRODUCTOS[0]);
   await avisoPayPal("COMPLETED", customId);
   assert.equal([correosPara(email)[0].reply_to].flat()[0], publica);
+  assert.equal(correosPara(email)[0].from, `Raúl Dubón <${publica}>`);
 });
 
 describe("Aviso de mensajes nuevos en el buzón", () => {
@@ -326,7 +327,7 @@ describe("Aviso de mensajes nuevos en el buzón", () => {
 
   test("no avisa de otros buzones, de otros eventos ni de los correos del propio sitio", async () => {
     const otro = { to: ["otro@ejemplo.org"], received_for: ["otro@ejemplo.org"] };
-    for (const r of [await entra(otro), await entra({}, { tipo: "email.delivered" }), await entra({ from: "Sitio <pruebas@ejemplo.org>" }), await entra({ from: PUBLICA.toUpperCase() })]) assert.equal(r.status, 200);
+    for (const r of [await entra(otro), await entra({}, { tipo: "email.delivered" }), await entra({ from: `Sitio <${PUBLICA}>` }), await entra({ from: PUBLICA.toUpperCase() })]) assert.equal(r.status, 200);
     assert.equal(servicios.correos.length, 0);
   });
 
