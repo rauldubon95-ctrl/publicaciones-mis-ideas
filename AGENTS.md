@@ -70,7 +70,7 @@ de seguridad, RLS, CSP, secretos, PayPal, datos personales.
 **Checklist de salida:**
 - [ ] ¿Los avisos legales (privacidad, términos, IA, copyright) están al día y enlazados en el Footer?
 - [ ] ¿El asistente solo usa contenido propio o de uso libre verificado?
-- [ ] ¿RLS activo en las tablas nuevas de Supabase? (`get_advisors`)
+- [ ] ¿RLS activo en las tablas nuevas de Supabase, sin políticas (`pg_policies`) ni permisos para `anon`/`authenticated`? (`get_advisors` no avisa de estas dos)
 - [ ] ¿CSP sin `unsafe-inline`? ¿nonce por request intacto?
 - [ ] ¿Secretos fuera del repo y sincronizados Vercel↔Cloudflare donde aplica?
 - [ ] ¿Ningún dato personal de más recogido? (principio de minimización)
