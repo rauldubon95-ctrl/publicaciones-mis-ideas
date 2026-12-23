@@ -8,6 +8,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { correoDeVariable } from "@/lib/configEstado";
 import { CORREO_CONTACTO } from "@/lib/contacto";
 import { checkRateLimitDb } from "@/lib/security";
 import { enviarAvisoMensajeNuevo, esCorreoDelSitio, verificarAvisoResend } from "@/lib/resend";
@@ -36,7 +37,7 @@ export async function POST(req: NextRequest) {
   if (evento.type !== "email.received") return NextResponse.json({ ok: true, omitido: true });
   const { from, to, cc, received_for, subject, attachments } = evento.data;
   const paraContacto = [to, cc, received_for].flat().some((d) => d?.toLowerCase().includes(CORREO_CONTACTO));
-  if (!paraContacto || esCorreoDelSitio(from) || !process.env.ADMIN_EMAIL) {
+  if (!paraContacto || esCorreoDelSitio(from) || !correoDeVariable("ADMIN_EMAIL")) {
     return NextResponse.json({ ok: true, omitido: true });
   }
 
