@@ -197,6 +197,8 @@ fallo del código.
 32. **`AVISO_VERSION` (`lib/privacidadConfig.ts`) se sube cuando cambia algo sustancial en `/privacidad`.**
     Todo formulario nuevo que recoja datos personales lleva `<AvisoRecoleccion />`. Los textos legales
     siguen siendo borradores (regla 14). Detalle en [`docs/privacidad-y-datos.md`](docs/privacidad-y-datos.md).
+32a. **La única dirección que ve el público es `CORREO_CONTACTO` (`lib/contacto.ts`)**, un buzón de Resend; también es
+    el «responder a» de todos los correos del sitio. `ADMIN_EMAIL` es interna: no la muestres en ninguna página.
 33. **`WORKER_URL` solo viene de la variable de entorno** (`lib/workerUrl.ts`); no hay URL de respaldo en el
     código. Sin ella el asistente responde «no disponible». `/admin/configuracion` muestra qué variables
     existen (solo ✔/✘, nunca valores).

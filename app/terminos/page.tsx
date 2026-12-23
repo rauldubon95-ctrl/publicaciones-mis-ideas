@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { canonicalUrl, SITE_NAME } from "@/lib/seo";
+import { CORREO_CONTACTO } from "@/lib/contacto";
 
-const CONTACTO = process.env.ADMIN_EMAIL ?? "raul.dubon95@gmail.com";
-const ACTUALIZADO = "15 de diciembre de 2026";
+const ACTUALIZADO = "23 de diciembre de 2026";
 
 export const metadata: Metadata = {
   title: "Términos de uso",
@@ -39,7 +39,7 @@ export default function TerminosPage() {
           Bienvenido a <strong>rauldubon.org</strong>. Este es mi espacio personal de
           divulgación académica. Al usar el sitio aceptas estas condiciones. Están
           escritas en lenguaje sencillo a propósito; si algo no te queda claro,
-          escríbeme a <a href={`mailto:${CONTACTO}`}>{CONTACTO}</a>.
+          escríbeme a <a href={`mailto:${CORREO_CONTACTO}`}>{CORREO_CONTACTO}</a>.
         </p>
 
         <h2>1. Quién soy</h2>
@@ -113,7 +113,7 @@ export default function TerminosPage() {
           El contenido es digital y el acceso puede tener condiciones (por ejemplo, una
           ventana de tiempo o un número de descargas), que se indican al comprar. Si
           tienes un problema con una compra o necesitas un reembolso, escríbeme a{" "}
-          <a href={`mailto:${CONTACTO}`}>{CONTACTO}</a> y lo resolvemos.
+          <a href={`mailto:${CORREO_CONTACTO}`}>{CORREO_CONTACTO}</a> y lo resolvemos.
         </p>
 
         <h2>7. Servicios de terceros</h2>
@@ -135,7 +135,7 @@ export default function TerminosPage() {
         <p>
           Respeto los derechos de autor y espero lo mismo de quienes usan el sitio. Si
           eres titular de derechos y crees que algún contenido publicado aquí infringe los
-          tuyos, escríbeme a <a href={`mailto:${CONTACTO}`}>{CONTACTO}</a> con:
+          tuyos, escríbeme a <a href={`mailto:${CORREO_CONTACTO}`}>{CORREO_CONTACTO}</a> con:
         </p>
         <ul>
           <li>tu identificación y la de la obra;</li>
@@ -163,7 +163,7 @@ export default function TerminosPage() {
         <h2>12. Contacto</h2>
         <p>
           Para cualquier duda sobre estos términos, escríbeme a{" "}
-          <a href={`mailto:${CONTACTO}`}>{CONTACTO}</a>.
+          <a href={`mailto:${CORREO_CONTACTO}`}>{CORREO_CONTACTO}</a>.
         </p>
       </div>
     </div>

@@ -1,3 +1,5 @@
+import { CORREO_CONTACTO } from "@/lib/contacto";
+
 // Componente informativo mostrado junto a botones de pago (muros de pago,
 // donaciones). Comunica al usuario final cómo funciona el cobro y qué datos
 // se comparten — sin filtrar detalles técnicos (IDs internos, endpoints,
@@ -68,8 +70,8 @@ export default function PagoSeguroInfo({
                     <span aria-hidden className="text-emerald-600 mt-0.5">✓</span>
                     <span>
                       Si pierdes el enlace, puedes escribir a{" "}
-                      <a href="mailto:raul.dubon95@gmail.com" className="text-amber-700 hover:text-amber-900 underline">
-                        raul.dubon95@gmail.com
+                      <a href={`mailto:${CORREO_CONTACTO}`} className="text-amber-700 hover:text-amber-900 underline">
+                        {CORREO_CONTACTO}
                       </a>{" "}
                       y lo reenviamos.
                     </span>

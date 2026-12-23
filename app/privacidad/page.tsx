@@ -1,15 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { canonicalUrl, SITE_NAME } from "@/lib/seo";
+import { CORREO_CONTACTO } from "@/lib/contacto";
 import { AVISO_VERSION, RETENCION_APORTES_DIAS } from "@/lib/privacidadConfig";
 import BorrarAporte from "@/components/BorrarAporte";
 
-const CONTACTO = process.env.ADMIN_EMAIL ?? "raul.dubon95@gmail.com";
 // La ley pide indicar el domicilio del responsable. Se configura en Vercel
 // (PRIVACIDAD_DOMICILIO / PRIVACIDAD_TELEFONO); si no están, simplemente no se muestran.
 const DOMICILIO = process.env.PRIVACIDAD_DOMICILIO?.trim() || null;
 const TELEFONO = process.env.PRIVACIDAD_TELEFONO?.trim() || null;
-const ACTUALIZADO = "22 de diciembre de 2026";
+const ACTUALIZADO = "23 de diciembre de 2026";
 
 export const metadata: Metadata = {
   title: "Aviso de privacidad",
@@ -60,7 +60,7 @@ export default function PrivacidadPage() {
         <h2>1. Quién es el responsable</h2>
         <p>
           El responsable de tus datos soy yo, Raúl Dubón. Escríbeme a{" "}
-          <a href={`mailto:${CONTACTO}`}>{CONTACTO}</a>
+          <a href={`mailto:${CORREO_CONTACTO}`}>{CORREO_CONTACTO}</a>
           {TELEFONO ? <> o al {TELEFONO}</> : null}
           {DOMICILIO ? <>. Mi domicilio: {DOMICILIO}</> : null}.
         </p>
@@ -164,7 +164,7 @@ export default function PrivacidadPage() {
             nacimiento y número de identificación). Esos datos los recoge y trata PayPal bajo su propio aviso de privacidad;
             yo no los veo ni los guardo.
           </li>
-          <li><strong>Resend</strong> — envía los correos (accesos, confirmaciones, boletín).</li>
+          <li><strong>Resend</strong> — envía los correos (accesos, confirmaciones, boletín) y recibe los que me escribes a la dirección de contacto.</li>
           <li><strong>Supabase</strong> — aloja la base de datos y los archivos. Sus servidores están en el este de EE. UU.</li>
           <li><strong>Vercel</strong> — aloja el sitio. Sus funciones corren en el este de EE. UU.</li>
           <li><strong>Cloudflare</strong> — ejecuta el asistente de IA y guarda sus índices y los aportes.</li>
@@ -212,7 +212,7 @@ export default function PrivacidadPage() {
           <li><strong>Retirar tu consentimiento</strong> cuando quieras, sin efecto sobre lo ya hecho.</li>
         </ul>
         <p>
-          <strong>Cómo:</strong> escríbeme a <a href={`mailto:${CONTACTO}`}>{CONTACTO}</a> diciendo quién eres y cómo
+          <strong>Cómo:</strong> escríbeme a <a href={`mailto:${CORREO_CONTACTO}`}>{CORREO_CONTACTO}</a> diciendo quién eres y cómo
           responderte, qué derecho quieres ejercer y sobre qué datos. Para protegerte, puedo pedirte una prueba de que eres
           la persona titular (por ejemplo, que escribas desde el mismo correo que usaste). Es gratis; solo si pides copias
           físicas o envíos podría cobrarse el costo de reproducción o envío.
