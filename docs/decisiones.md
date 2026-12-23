@@ -268,6 +268,10 @@ las más instructivas.
   `lib/juegoCompleto.ts` reconoce la edición por lo que el propio archivo declara (`edicion.id` y que traiga
   todos los lugares de su Atlas), sin copiar aquí contenido de pago. Las rutas de `/admin/recursos` tampoco
   aceptan crear ese recurso ni dejarlo gratis. Al actualizar no se tocan título ni descripción.
+- **Modo de prueba (23-12-2026):** «Guardar solo para mí» la deja como borrador de pago, con o sin precio. `/juego`
+  muestra entonces «Jugar completo (prueba)» solo a quien administra, y `/api/recursos/[slug]/html` entrega un
+  borrador únicamente con esa sesión; para los demás no existe. Una vez en venta no se puede volver a prueba desde
+  ahí, porque se la quitaría a quienes ya compraron.
 
 ### 27. Los títulos de Recursos se proponen en el código y los guarda el autor
 - **Contexto:** varios recursos se subieron con el nombre del archivo como título. Corregirlos uno por uno en

@@ -42,14 +42,16 @@ const LENTES = [
 
 export default async function JuegoPage() {
   // La edición completa es un recurso de pago normal. Si no existe, no está publicada o no tiene
-  // precio, la página solo ofrece la gratuita.
-  const completa = await prisma.recursoHtml.findFirst({
-    where: { slug: SLUG_JUEGO_COMPLETO, publicado: true, esPremium: true, precioCentavos: { gt: 0 } },
-    select: { id: true, slug: true, titulo: true, precioCentavos: true },
+  // precio, la página solo ofrece la gratuita. Guardada en prueba, la abre solo quien administra.
+  const guardada = await prisma.recursoHtml.findFirst({
+    where: { slug: SLUG_JUEGO_COMPLETO, esPremium: true },
+    select: { id: true, slug: true, titulo: true, precioCentavos: true, publicado: true },
   });
-  const [admin, comprado] = completa
-    ? await Promise.all([isAdminAuthorized(), tieneAccesoRecurso(completa.id)])
+  const completa = guardada?.publicado && (guardada.precioCentavos ?? 0) > 0 ? guardada : null;
+  const [admin, comprado] = guardada
+    ? await Promise.all([isAdminAuthorized(), completa ? tieneAccesoRecurso(completa.id) : false])
     : [false, false];
+  const enPrueba = admin && !!guardada && !guardada.publicado;
   const tieneCompleta = !!completa && (admin || comprado);
 
   const juegoJsonLd = {
@@ -83,7 +85,9 @@ export default async function JuegoPage() {
           cada uno ve algo distinto en la misma persona, y ninguno tiene toda la razón.
         </p>
         <div className="mt-8 flex flex-col sm:flex-row sm:items-center gap-4">
-          {tieneCompleta ? (
+          {enPrueba ? (
+            <JuegoMarco src={`/api/recursos/${guardada.slug}/html`} titulo={guardada.titulo} etiqueta="Jugar completo (prueba)" />
+          ) : tieneCompleta ? (
             <JuegoMarco src={`/api/recursos/${completa.slug}/html`} titulo={completa.titulo} etiqueta="Jugar completo" />
           ) : (
             <JuegoMarco src={RUTA_JUEGO_GRATIS} titulo={TITULO_JUEGO} etiqueta="Jugar gratis" ofreceCompleta={!!completa} />
@@ -97,6 +101,12 @@ export default async function JuegoPage() {
             </a>
           )}
         </div>
+        {enPrueba && (
+          <p className="mt-4 max-w-2xl rounded-sm border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900">
+            Solo usted ve este botón, porque inició sesión como administrador. La edición completa no está en venta:
+            los demás ven «Jugar gratis».
+          </p>
+        )}
         <p className="text-sm text-zinc-500 mt-4">
           Sin registro ni instalación. Funciona en computadora y teléfono, y tu partida se guarda en este navegador.
         </p>

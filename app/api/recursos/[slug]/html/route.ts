@@ -23,11 +23,12 @@ export const dynamic = "force-dynamic";
 export async function GET(req: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const recurso = await prisma.recursoHtml.findUnique({
-    where: { slug, publicado: true },
-    select: { id: true, contenido: true, titulo: true, esPremium: true },
+    where: { slug },
+    select: { id: true, contenido: true, titulo: true, esPremium: true, publicado: true },
   });
 
-  if (!recurso) {
+  // Un borrador solo lo ve quien administra (así se prueba el juego antes de venderlo).
+  if (!recurso || (!recurso.publicado && !(await isAdminAuthorized()))) {
     return new NextResponse("No encontrado", { status: 404 });
   }
 

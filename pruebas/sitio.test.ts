@@ -333,6 +333,59 @@ describe("Administración", () => {
   });
 });
 
+describe("Edición completa del juego", () => {
+  const SLUG = "observatorio-edicion-completa";
+  // Lo mínimo que el sitio reconoce como la edición completa. Sin contenido real: este repositorio es público.
+  const datos = {
+    edicion: { id: "completa", niveles: ["a"] },
+    niveles: { mundos: [{ niveles: [{ id: "a" }] }] },
+    "niveles/a": { fichas: { f: {} }, repaso: [{}] },
+    "mapas/a": { filas: [] },
+  };
+  const archivo = `<!doctype html><html><body>JUEGO-COMPLETO<script>\nglobalThis.__contenido = ${JSON.stringify(datos)};\n__m["js/main.js"] = 1;\n</script></body></html>`;
+  const guardar = async (admin: Visitante, campos: Record<string, string>, conArchivo = true) => {
+    const f = new FormData();
+    if (conArchivo) f.set("archivo", new File([archivo], "observatorio.html", { type: "text/html" }));
+    for (const [k, v] of Object.entries(campos)) f.set(k, v);
+    return admin.pedir("/api/admin/juego", { method: "POST", body: f });
+  };
+  const html = `/api/recursos/${SLUG}/html`;
+
+  test("en prueba solo la juega quien administra; en venta, quien la compra", async () => {
+    const admin = await entrar();
+    assert.equal((await guardar(admin, { modo: "venta" })).status, 400, "sin precio no se pone en venta");
+    assert.equal(await db.recursoHtml.count({ where: { slug: SLUG } }), 0);
+
+    assert.equal((await guardar(admin, { modo: "prueba" })).status, 200);
+    const enPrueba = await db.recursoHtml.findUniqueOrThrow({ where: { slug: SLUG } });
+    assert.deepEqual([enPrueba.publicado, enPrueba.esPremium, enPrueba.precioCentavos], [false, true, null]);
+    assert.match(await (await admin.pedir(html)).text(), /JUEGO-COMPLETO/);
+    assert.match(await (await admin.pedir("/juego")).text(), /Jugar completo \(prueba\)/);
+
+    const otro = visitante();
+    const respuesta = await otro.pedir(html);
+    assert.equal(respuesta.status, 404);
+    assert.doesNotMatch(await respuesta.text(), /JUEGO-COMPLETO/);
+    const pagina = await (await otro.pedir("/juego")).text();
+    assert.match(pagina, /Jugar gratis/);
+    assert.doesNotMatch(pagina, /Jugar completo|Comprar la edición completa/);
+    assert.equal((await otro.pedir(`/recursos/${SLUG}`)).status, 404);
+    assert.notEqual((await otro.pedir("/api/recursos/comprar", { json: { recursoId: enPrueba.id, email: "x@ejemplo.org" } })).status, 200);
+
+    assert.equal((await guardar(admin, { modo: "venta", precio: "5.00" }, false)).status, 200);
+    assert.equal((await otro.pedir(html)).status, 402);
+    assert.match(await (await otro.pedir("/juego")).text(), /Comprar la edición completa/);
+    assert.equal((await guardar(admin, { modo: "prueba" })).status, 409, "ya en venta no vuelve a prueba por descuido");
+    assert.equal((await db.recursoHtml.findUniqueOrThrow({ where: { slug: SLUG } })).publicado, true);
+  });
+
+  test("un borrador de cualquier recurso no lo ve un visitante", async () => {
+    await db.recursoHtml.update({ where: { slug: SLUG }, data: { publicado: false, esPremium: false } });
+    assert.equal((await visitante().pedir(html)).status, 404);
+    await db.recursoHtml.delete({ where: { slug: SLUG } });
+  });
+});
+
 describe("Visitas", () => {
   test("cuenta la visita una vez y marca aparte las que tienen actividad", async () => {
     const quien = visitante();

@@ -118,7 +118,7 @@ fallo del código.
     Consecuencia conocida: dentro del recurso `localStorage` no existe. **El juego** (`/juego`) usa el mismo
     aislamiento y guarda la partida con mensajes a `components/JuegoMarco.tsx`. La edición gratuita es un
     archivo de este repositorio (`lib/juego/`); **la completa nunca se sube aquí**: es un recurso de pago con el
-    slug de `lib/juego.ts` y se publica o actualiza en `/admin/juego`, que valida el archivo y el precio
+    slug de `lib/juego.ts` y se publica o actualiza en `/admin/juego`, que valida el archivo y el precio y permite probarla antes de venderla
     (`lib/juegoCompleto.ts`).
 14. **Los textos legales** (privacidad, términos) son **borradores** para revisión profesional;
     no afirmes que algo «ya cumple».

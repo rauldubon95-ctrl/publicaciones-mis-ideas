@@ -27,7 +27,7 @@ export default async function AdminJuegoPage() {
       <div className="flex items-start justify-between gap-4 mb-8 border-b border-zinc-200 pb-8">
         <div>
           <h1 className="text-3xl font-serif font-semibold text-zinc-900">Juego</h1>
-          <p className="text-zinc-500 text-sm mt-1">Publicar o actualizar la edición completa</p>
+          <p className="text-zinc-500 text-sm mt-1">Probar, publicar o actualizar la edición completa</p>
         </div>
         <Link href="/admin" className="btn-secondary shrink-0">← Admin</Link>
       </div>
@@ -44,6 +44,13 @@ export default async function AdminJuegoPage() {
             Último cambio: {formatFecha(completa.actualizadoAt)}.{" "}
             <Link href="/juego" className="underline underline-offset-2">Ver la página del juego</Link>
           </p>
+        ) : revision?.ok && !completa.publicado && completa.esPremium ? (
+          <p className="text-zinc-600">
+            <strong className="text-zinc-900">En prueba: solo usted puede jugarla.</strong>{" "}
+            {revision.contenido.lugares} lugares, {revision.contenido.fichas} fichas y {revision.contenido.casos} casos.
+            Último cambio: {formatFecha(completa.actualizadoAt)}.{" "}
+            <Link href="/juego" className="underline underline-offset-2">Jugar en la página del juego</Link>
+          </p>
         ) : (
           <p className="border border-amber-200 bg-amber-50 text-amber-900 rounded-sm px-4 py-3">
             {revision && !revision.ok
@@ -55,7 +62,7 @@ export default async function AdminJuegoPage() {
         )}
       </section>
 
-      <JuegoForm existe={!!completa && !!revision?.ok} precioCentavos={completa?.precioCentavos ?? null} />
+      <JuegoForm existe={!!completa && !!revision?.ok} enVenta={!!completa?.publicado} precioCentavos={completa?.precioCentavos ?? null} />
     </div>
   );
 }
