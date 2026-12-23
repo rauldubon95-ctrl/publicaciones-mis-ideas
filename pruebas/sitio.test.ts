@@ -281,6 +281,9 @@ test("el sitio muestra la dirección pública de contacto, no la de avisos inter
     assert.deepEqual([...new Set(html.match(/mailto:[^"?\\]+/g))], [`mailto:${publica}`], ruta);
     assert.ok(!html.includes("administracion@ejemplo.org"), ruta);
   }
+  const aviso = await (await visitante().pedir("/privacidad")).text();
+  assert.ok(aviso.includes("Mejicanos, San Salvador Centro"));
+  assert.ok(!/href="tel:|\+503/.test(aviso));
   const { customId, email } = await comprar(PRODUCTOS[0]);
   await avisoPayPal("COMPLETED", customId);
   assert.equal([correosPara(email)[0].reply_to].flat()[0], publica);

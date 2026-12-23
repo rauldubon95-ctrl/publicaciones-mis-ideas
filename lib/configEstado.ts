@@ -31,9 +31,9 @@ interface Definicion {
   nota?: string;
   /** Alternativas heredadas que también cuentan como «presente». */
   alternativas?: string[];
+  /** Solo interesa a quien ya la usa: si falta, el panel no la menciona. */
+  soloSiSeUsa?: boolean;
 }
-
-export const GRUPO_PRIVACIDAD = "Contacto en el aviso de privacidad";
 
 const DEFINICIONES: Definicion[] = [
   // ── Base de datos ──
@@ -213,23 +213,7 @@ const DEFINICIONES: Definicion[] = [
     requerida: false,
     paraQue: "Solo si usas un servicio externo (tipo UptimeRobot) que vigila tu sitio.",
     siFalta: "Nada: el monitor externo simplemente no podría consultar el estado.",
-  },
-  // ── Privacidad ──
-  {
-    nombre: "PRIVACIDAD_DOMICILIO",
-    etiqueta: "Tu domicilio",
-    grupo: GRUPO_PRIVACIDAD,
-    requerida: false,
-    paraQue: "Se publica en el aviso de privacidad como dirección del responsable de los datos.",
-    siFalta: "El aviso se muestra sin domicilio. Si hace falta ponerlo por ley, que lo confirme quien revise el aviso.",
-  },
-  {
-    nombre: "PRIVACIDAD_TELEFONO",
-    etiqueta: "Tu teléfono de contacto",
-    grupo: GRUPO_PRIVACIDAD,
-    requerida: false,
-    paraQue: "Se publica en el aviso de privacidad como teléfono de contacto (opcional).",
-    siFalta: "El aviso se muestra solo con tu correo.",
+    soloSiSeUsa: true,
   },
 ];
 
@@ -251,7 +235,7 @@ export function variablesSinUso(entorno: Record<string, string | undefined> = pr
 }
 
 export function estadoConfiguracion(): VariableEstado[] {
-  return DEFINICIONES.map((d) => ({
+  return DEFINICIONES.filter((d) => !d.soloSiSeUsa || hayValor(d.nombre)).map((d) => ({
     nombre: d.nombre,
     etiqueta: d.etiqueta,
     grupo: d.grupo,

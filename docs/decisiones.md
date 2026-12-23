@@ -378,3 +378,10 @@ las más instructivas.
 - **El boletín no es otra página:** es la segunda imagen de la misma infografía, para verla o descargarla. Así el texto no se
   duplica en dos direcciones. Al subir imágenes, el sitio las distingue por su proporción. Corrige lo descartado en la 38.
 - **Peso:** las tarjetas piden una copia reducida de la imagen; el boletín solo se descarga si alguien lo abre.
+
+### 40. El teléfono del autor no se publica
+- **Contexto:** el aviso de privacidad admitía un teléfono opcional y el panel lo mostraba como dato pendiente.
+- **Decisión:** se quitó del código. Un número personal suele ser también llave de otras cuentas (códigos por SMS), y publicarlo
+  facilita la suplantación. Tampoco se pone uno inventado: podría ser de otra persona y el aviso tiene que ser cierto.
+- **Domicilio:** se publica solo la localidad. El contacto es el correo público.
+- **Panel:** lo opcional ya no aparece como pendiente; queda en una lista plegada.

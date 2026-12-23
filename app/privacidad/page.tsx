@@ -1,14 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { canonicalUrl, SITE_NAME } from "@/lib/seo";
-import { CORREO_CONTACTO } from "@/lib/contacto";
+import { CORREO_CONTACTO, DOMICILIO_PUBLICO } from "@/lib/contacto";
 import { AVISO_VERSION, RETENCION_APORTES_DIAS } from "@/lib/privacidadConfig";
 import BorrarAporte from "@/components/BorrarAporte";
 
-// La ley pide indicar el domicilio del responsable. Se configura en Vercel
-// (PRIVACIDAD_DOMICILIO / PRIVACIDAD_TELEFONO); si no están, simplemente no se muestran.
-const DOMICILIO = process.env.PRIVACIDAD_DOMICILIO?.trim() || null;
-const TELEFONO = process.env.PRIVACIDAD_TELEFONO?.trim() || null;
 const ACTUALIZADO = "23 de diciembre de 2026";
 
 export const metadata: Metadata = {
@@ -60,9 +56,7 @@ export default function PrivacidadPage() {
         <h2>1. Quién es el responsable</h2>
         <p>
           El responsable de tus datos soy yo, Raúl Dubón. Escríbeme a{" "}
-          <a href={`mailto:${CORREO_CONTACTO}`}>{CORREO_CONTACTO}</a>
-          {TELEFONO ? <> o al {TELEFONO}</> : null}
-          {DOMICILIO ? <>. Mi domicilio: {DOMICILIO}</> : null}.
+          <a href={`mailto:${CORREO_CONTACTO}`}>{CORREO_CONTACTO}</a>. Mi domicilio: {DOMICILIO_PUBLICO}.
         </p>
 
         <h2>2. Qué datos recojo, para qué y por cuánto tiempo</h2>
