@@ -77,9 +77,8 @@ respuesta, registro de solicitudes) se gestiona **fuera del repositorio público
 2. Si el cambio es sustancial, **sube `AVISO_VERSION`** en `lib/privacidadConfig.ts` y la fecha
    visible. Mientras no coincidan, el servidor rechaza aportes hechos con un aviso viejo.
 3. Si cambias `RETENCION_APORTES_DIAS`, cámbialo también en `workers/sociologia/src/feedback.ts`.
-4. Domicilio y teléfono de contacto se configuran con las variables opcionales
-   `PRIVACIDAD_DOMICILIO` y `PRIVACIDAD_TELEFONO` (el estado de configuración en
-   `/admin/configuracion` muestra si existen, sin mostrar valores).
+4. El domicilio (solo la localidad) es `DOMICILIO_PUBLICO`, en `lib/contacto.ts`. El teléfono no se
+   publica: el contacto es por correo. Si la revisión legal pide otra cosa, se decide con ella.
 
 ## Marco legal
 

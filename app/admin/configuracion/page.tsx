@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { isAdminAuthorized } from "@/lib/adminAuth";
-import { estadoConfiguracion, GRUPO_PRIVACIDAD, variablesSinUso } from "@/lib/configEstado";
+import { estadoConfiguracion, variablesSinUso } from "@/lib/configEstado";
 import { chequearDependencias, type EstadoDependencia } from "@/lib/healthChecks";
 import { estadoTablas, estadoWebhookPaypal } from "@/lib/estadoSistema";
 import { AREAS } from "@/lib/tablasInfo";
@@ -162,23 +162,20 @@ export default async function ConfiguracionAdminPage() {
       {/* 2. Qué falta */}
       <section aria-labelledby="h-faltan" className="mb-10">
         <h2 id="h-faltan" className="text-sm font-semibold text-zinc-700 mb-1">2. Qué falta por completar</h2>
-        {faltanRequeridas.length === 0 && faltanOpcionales.length === 0 ? (
+        {faltanRequeridas.length === 0 ? (
           <p className="text-sm text-zinc-600 border border-zinc-200 rounded-lg bg-white px-4 py-3">
-            Nada: todos los datos están puestos.
+            Nada: todo lo necesario está puesto.
           </p>
         ) : (
           <>
             <ul className="space-y-3">
-              {[...faltanRequeridas, ...faltanOpcionales].map((v) => (
+              {faltanRequeridas.map((v) => (
                 <li
                   key={v.nombre}
-                  className={`rounded-lg border px-4 py-3 ${v.requerida ? COLOR.mal : COLOR.aviso}`}
+                  className={`rounded-lg border px-4 py-3 ${COLOR.mal}`}
                 >
                   <p className="text-sm font-medium">
-                    {v.etiqueta}{" "}
-                    <span className="text-xs font-normal opacity-70">
-                      {v.requerida ? "· obligatorio" : "· opcional"}
-                    </span>
+                    {v.etiqueta} <span className="text-xs font-normal opacity-70">· obligatorio</span>
                   </p>
                   <p className="text-xs mt-1">{v.paraQue}</p>
                   <p className="text-xs mt-1 opacity-80">Si falta: {v.siFalta}</p>
@@ -199,11 +196,22 @@ export default async function ConfiguracionAdminPage() {
             </div>
           </>
         )}
-        {faltanOpcionales.some((v) => v.grupo === GRUPO_PRIVACIDAD) && (
-          <p className="mt-3 text-xs text-zinc-500">
-            Sobre el aviso de privacidad: es un borrador pendiente de revisión por una persona profesional del derecho.
-            Si tu domicilio es obligatorio publicarlo, que lo confirme esa revisión; el sitio solo lo muestra cuando lo configuras.
-          </p>
+        {faltanOpcionales.length > 0 && (
+          <details className="mt-3 text-sm text-zinc-600">
+            <summary className="cursor-pointer select-none">
+              Datos opcionales que no has puesto ({faltanOpcionales.length}): el sitio funciona sin ellos
+            </summary>
+            <ul className="mt-2 divide-y divide-zinc-100 rounded-lg border border-zinc-200 bg-white">
+              {faltanOpcionales.map((v) => (
+                <li key={v.nombre} className="px-4 py-3 text-xs">
+                  <p className="text-sm font-medium text-zinc-800">{v.etiqueta}</p>
+                  <p className="mt-1">{v.paraQue}</p>
+                  <p className="mt-1">Sin él: {v.siFalta}</p>
+                  <code className="mt-1 block text-zinc-500">{v.nombre}</code>
+                </li>
+              ))}
+            </ul>
+          </details>
         )}
       </section>
 

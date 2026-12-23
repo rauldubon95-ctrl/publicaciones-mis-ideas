@@ -65,7 +65,6 @@ Plantilla completa en [`.env.example`](.env.example).
 | Pagos | `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET`, `PAYPAL_ENV`, `PAYPAL_WEBHOOK_ID` |
 | Correo | `RESEND_API_KEY`, `FROM_EMAIL`, `ADMIN_EMAIL`, `COPIA_AVISOS_EMAIL` y `RESEND_WEBHOOK_SECRET` (opcionales) |
 | Operación | `NEXT_PUBLIC_APP_URL`, `HEALTH_TOKEN`, `CRON_SECRET` |
-| Aviso de privacidad (opcionales) | `PRIVACIDAD_DOMICILIO`, `PRIVACIDAD_TELEFONO` |
 
 `SESSION_SIGNING_SECRET` y `D1_SYNC_SECRET` deben tener **el mismo valor en Vercel y en el
 Worker**: son dos almacenes de secretos independientes y configurar uno no propaga al otro.
@@ -202,6 +201,7 @@ fallo del código.
     Cuando entra un mensaje, Resend llama a `/api/correo/entrante` (firma obligatoria) y el sitio avisa a `ADMIN_EMAIL` con
     remitente y asunto, **nunca con el mensaje**. Conserva el tope diario y el descarte de los correos del propio sitio
     (`esCorreoDelSitio`): sin eso, el sitio podría avisarse a sí mismo sin fin y agotar el cupo de correos.
+    **El teléfono del autor no se publica en ninguna parte**, y del domicilio solo la localidad (`DOMICILIO_PUBLICO`).
 33. **`WORKER_URL` solo viene de la variable de entorno** (`lib/workerUrl.ts`); no hay URL de respaldo en el
     código. Sin ella el asistente responde «no disponible». `/admin/configuracion` muestra qué variables
     existen (solo ✔/✘, nunca valores).
