@@ -33,6 +33,8 @@ interface Definicion {
   alternativas?: string[];
   /** Solo interesa a quien ya la usa: si falta, el panel no la menciona. */
   soloSiSeUsa?: boolean;
+  /** Tiene que ser una dirección de correo: con otra cosa cuenta como si faltara. */
+  esCorreo?: boolean;
 }
 
 const DEFINICIONES: Definicion[] = [
@@ -164,6 +166,7 @@ const DEFINICIONES: Definicion[] = [
     requerida: true,
     paraQue: "A dónde te llegan las alertas, las ventas y las donaciones. No se muestra en el sitio: la dirección pública es la de lib/contacto.ts.",
     siFalta: "Las ventas y alertas llegan al buzón público de contacto, y no se te avisa cuando alguien te escribe ahí.",
+    esCorreo: true,
   },
   {
     nombre: "COPIA_AVISOS_EMAIL",
@@ -172,6 +175,7 @@ const DEFINICIONES: Definicion[] = [
     requerida: false,
     paraQue: "Cada vez que se avisa a los suscriptores de un texto, te llega un correo con el resultado a esta dirección.",
     siFalta: "La copia llega a «Tu correo para avisos» (ADMIN_EMAIL).",
+    esCorreo: true,
   },
   {
     nombre: "RESEND_WEBHOOK_SECRET",
@@ -214,6 +218,12 @@ function hayValor(nombre: string): boolean {
   return typeof v === "string" && v.trim().length > 0;
 }
 
+/** La dirección de una variable, o null si falta o no es un correo: un valor equivocado haría que Resend rechace cada aviso. */
+export function correoDeVariable(nombre: "ADMIN_EMAIL" | "COPIA_AVISOS_EMAIL"): string | null {
+  const v = process.env[nombre]?.trim() ?? "";
+  return /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(v) ? v : null;
+}
+
 // Las pone la plataforma, no el proyecto.
 const DE_LA_PLATAFORMA =
   /^(VERCEL|NOW_|AWS_|LAMBDA_|NODE_|NPM_|NEXT_(?!PUBLIC_)|TURBO|NX_|LD_|LC_|OTEL_|PRUEBAS_|PATH$|HOME$|PWD$|OLDPWD$|SHLVL$|LANG$|TZ$|HOSTNAME$|PORT$|USER$|LOGNAME$|SHELL$|TERM$|TMPDIR$|CI$)/;
@@ -227,14 +237,19 @@ export function variablesSinUso(entorno: Record<string, string | undefined> = pr
 }
 
 export function estadoConfiguracion(): VariableEstado[] {
-  return DEFINICIONES.filter((d) => !d.soloSiSeUsa || hayValor(d.nombre)).map((d) => ({
-    nombre: d.nombre,
-    etiqueta: d.etiqueta,
-    grupo: d.grupo,
-    requerida: d.requerida,
-    presente: hayValor(d.nombre) || (d.alternativas ?? []).some(hayValor),
-    paraQue: d.paraQue,
-    siFalta: d.siFalta,
-    ...(d.nota ? { nota: d.nota } : {}),
-  }));
+  return DEFINICIONES.filter((d) => !d.soloSiSeUsa || hayValor(d.nombre)).map((d) => {
+    const equivocada = d.esCorreo && hayValor(d.nombre) && !correoDeVariable(d.nombre as "ADMIN_EMAIL");
+    return {
+      nombre: d.nombre,
+      etiqueta: d.etiqueta,
+      grupo: d.grupo,
+      requerida: d.requerida,
+      presente: !equivocada && (hayValor(d.nombre) || (d.alternativas ?? []).some(hayValor)),
+      paraQue: d.paraQue,
+      siFalta: equivocada
+        ? `Tiene un valor, pero no es una dirección de correo. Corrígelo en Vercel y vuelve a desplegar. Mientras tanto: ${d.siFalta}`
+        : d.siFalta,
+      ...(d.nota ? { nota: d.nota } : {}),
+    };
+  });
 }

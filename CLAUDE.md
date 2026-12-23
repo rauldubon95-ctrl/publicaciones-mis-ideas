@@ -217,7 +217,8 @@ fallo del código.
     Una **serie nueva** se avisa con `notificarNuevaSerie` (un solo correo por persona, botón en
     `/admin/series`, reservado en `EmailEnvio.serieId`): al subir sus capítulos, desmarca el aviso de cada
     texto para no mandar un correo por capítulo.
-35. **Variable de entorno nueva → entrada en `lib/configEstado.ts`** (con `etiqueta`, `paraQue`, `siFalta`);
+35. **Variable de entorno nueva → entrada en `lib/configEstado.ts`** (con `etiqueta`, `paraQue`, `siFalta`, y
+    `esCorreo` si es una dirección: se lee con `correoDeVariable()`, que descarta lo que no sea un correo);
     **modelo nuevo → entrada en `lib/tablasInfo.ts`** y en [`docs/modelo-de-datos.md`](docs/modelo-de-datos.md).
     `/admin/configuracion` («Estado del sitio») marca lo que falte. Todo dato con plazo de conservación entra
     en `limpiarDatosVencidos()` (hoy: correos sin confirmar 30 días, sesiones vencidas 7, webhooks 90). El respaldo

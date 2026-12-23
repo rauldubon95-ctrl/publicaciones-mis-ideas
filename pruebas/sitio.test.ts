@@ -9,7 +9,7 @@ import { after, before, beforeEach, describe, test } from "node:test";
 import JSZip from "jszip";
 import { Prisma, type PrismaClient } from "@prisma/client";
 import { LIMITE_DESCARGAS, VENTANA_ACCESO_DIAS } from "@/lib/accesoComun";
-import { variablesSinUso } from "@/lib/configEstado";
+import { correoDeVariable, estadoConfiguracion, variablesSinUso } from "@/lib/configEstado";
 import { restaurar } from "@/scripts/restaurar-respaldo";
 import {
   apagar, arrancar, borrarBase, CLAVE_ADMIN, CLAVE_AVISOS_CORREO, crearBase, destino, esperar, FIRMA_BUENA, registroDelSitio, servicios,
@@ -637,6 +637,23 @@ test("el panel muestra los nombres de las variables que sobran, nunca sus valore
   assert.deepEqual(variablesSinUso(entorno), ["NEXT_PUBLIC_SOBRA", "SOBRANTE"]);
 });
 
+test("un «correo para avisos» que no es un correo cuenta como faltante, y su valor no se muestra", () => {
+  const previo = process.env.ADMIN_EMAIL;
+  const ver = () => estadoConfiguracion().find((v) => v.nombre === "ADMIN_EMAIL");
+  try {
+    process.env.ADMIN_EMAIL = "valor-que-no-es-correo";
+    assert.equal(correoDeVariable("ADMIN_EMAIL"), null);
+    assert.equal(ver()?.presente, false);
+    assert.match(ver()?.siFalta ?? "", /no es una dirección de correo/);
+    assert.ok(!JSON.stringify(estadoConfiguracion()).includes("valor-que-no-es-correo"));
+    process.env.ADMIN_EMAIL = " persona@ejemplo.org ";
+    assert.equal(correoDeVariable("ADMIN_EMAIL"), "persona@ejemplo.org");
+    assert.equal(ver()?.presente, true);
+  } finally {
+    if (previo === undefined) delete process.env.ADMIN_EMAIL;
+    else process.env.ADMIN_EMAIL = previo;
+  }
+});
 describe("Visitas", () => {
   test("cuenta la visita una vez y marca aparte las que tienen actividad", async () => {
     const quien = visitante();

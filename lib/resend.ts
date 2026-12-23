@@ -1,5 +1,6 @@
 import { Resend } from "resend";
 import { conTimeout } from "@/lib/timeout";
+import { correoDeVariable } from "@/lib/configEstado";
 import { CORREO_CONTACTO, REMITENTE } from "@/lib/contacto";
 
 // Instanciación perezosa del cliente Resend. El SDK lanza ("Missing API key") si
@@ -32,9 +33,9 @@ function escapeHtml(text: string): string {
 
 const FROM = REMITENTE;
 const BASE_URL = process.env.NEXT_PUBLIC_APP_URL ?? "https://rauldubon.org";
-const ADMIN_EMAIL = process.env.ADMIN_EMAIL ?? CORREO_CONTACTO;
+const ADMIN_EMAIL = correoDeVariable("ADMIN_EMAIL") ?? CORREO_CONTACTO;
 // A dónde llega tu copia de cada aviso a suscriptores. Si no se define, va a ADMIN_EMAIL.
-const COPIA_AVISOS = process.env.COPIA_AVISOS_EMAIL?.trim() || ADMIN_EMAIL;
+const COPIA_AVISOS = correoDeVariable("COPIA_AVISOS_EMAIL") ?? ADMIN_EMAIL;
 
 // ─── Plantillas HTML ──────────────────────────────────────────────────────────
 
@@ -766,7 +767,8 @@ export const esCorreoDelSitio = (remitente: string) => direccionDe(remitente) ==
 
 /** Avisa a ADMIN_EMAIL de que alguien escribió. Lleva quién y el asunto, nunca el mensaje. */
 export async function enviarAvisoMensajeNuevo(remitente: string, asunto: string, adjuntos: number, ultimoDelDia: boolean): Promise<boolean> {
-  if (!process.env.RESEND_API_KEY || !process.env.ADMIN_EMAIL) return false;
+  const destino = correoDeVariable("ADMIN_EMAIL");
+  if (!process.env.RESEND_API_KEY || !destino) return false;
   const corto = (texto: string, n: number) => texto.replace(/\s+/g, " ").trim().slice(0, n);
   const fila = (nombre: string, valor: string) =>
     `<tr><td style="padding:8px 12px 8px 0;color:#71717a;vertical-align:top;">${nombre}</td><td style="padding:8px 0;color:#18181b;word-break:break-word;">${escapeHtml(valor)}</td></tr>`;
@@ -784,7 +786,7 @@ export async function enviarAvisoMensajeNuevo(remitente: string, asunto: string,
   try {
     const { error } = await enviarConResend({
       from: FROM,
-      to: process.env.ADMIN_EMAIL,
+      to: destino,
       subject: `✉️ Mensaje nuevo: ${corto(asunto, 120) || "(sin asunto)"}`,
       html,
       // Pide a los contestadores automáticos que no respondan.
