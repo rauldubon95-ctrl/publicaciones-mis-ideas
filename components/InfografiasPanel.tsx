@@ -39,6 +39,9 @@ export default function InfografiasPanel({ infografias, ahora }: { infografias: 
   async function cargarImagenes(archivos: File[]) {
     const lista = await fetch("/api/admin/comics/infografias").then((r) => r.json()) as { id: string; numero: number }[];
     const porNumero = new Map(lista.map((i) => [i.numero, i.id]));
+    if (!archivos.some((a) => porNumero.has(numeroDe(a.name)))) {
+      throw new Error("Falta el archivo de textos, el que termina en «.json»: crea las fichas donde van las imágenes. Súbalo primero, o elíjalo junto con ellas.");
+    }
     const fallos: string[] = [];
     const pendientes = [...archivos];
     let hechas = 0;
