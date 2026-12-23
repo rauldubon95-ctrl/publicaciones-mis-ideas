@@ -1,22 +1,29 @@
 // lib/infografias.ts
-// Las infografías son cómics con `tipo = "infografia"`: viven en /comics y se publican solas en su fecha.
+// Las infografías son cómics con `tipo = "infografia"`: viven en /comics, ordenadas por tema. La fecha es
+// opcional: sin ella se ven desde que tienen su imagen; con ella, aparecen solas ese día.
 
 import type { Prisma } from "@prisma/client";
 import { toSlug } from "@/lib/utils";
 
 export const TEMAS = [
-  { nombre: "Sociológico", punto: "bg-teal-600" },
-  { nombre: "Teórico", punto: "bg-blue-600" },
-  { nombre: "Político", punto: "bg-red-700" },
-  { nombre: "Metodológico", punto: "bg-amber-700" },
-  { nombre: "Estadístico", punto: "bg-purple-700" },
+  { nombre: "Sociológico", punto: "bg-teal-600", resumen: "Desigualdad, trabajo, familia, ciudad y vida cotidiana." },
+  { nombre: "Teórico", punto: "bg-blue-600", resumen: "Conceptos y autores para interpretar la realidad." },
+  { nombre: "Político", punto: "bg-red-700", resumen: "Elecciones, gobierno, actores y derechos." },
+  { nombre: "Metodológico", punto: "bg-amber-700", resumen: "De la pregunta al informe: cómo se investiga." },
+  { nombre: "Estadístico", punto: "bg-purple-700", resumen: "Cómo se producen y se leen los datos." },
 ].map((t) => ({ ...t, slug: toSlug(t.nombre) }));
 
 export const esTema = (v: unknown): v is string => TEMAS.some((t) => t.nombre === v);
 
-/** Lo que ve el público: publicado, con al menos una imagen y con su fecha ya cumplida. */
+/**
+ * Una infografía tiene hasta dos imágenes: la principal (`orden` 1) y el boletín, su versión larga, que es la
+ * página con esta marca (`orden` 2). El boletín solo se ofrece dentro de la página de su infografía.
+ */
+export const BOLETIN = "__boletin__";
+
+/** Lo que ve el público: publicado, con su imagen principal y sin una fecha pendiente. */
 export function comicVisible(ahora = new Date()): Prisma.ComicWhereInput {
-  return { publicado: true, paginas: { some: {} }, OR: [{ publicarAt: null }, { publicarAt: { lte: ahora } }] };
+  return { publicado: true, paginas: { some: { orden: 1 } }, OR: [{ publicarAt: null }, { publicarAt: { lte: ahora } }] };
 }
 
 export interface Ficha {
@@ -24,7 +31,8 @@ export interface Ficha {
   titulo: string;
   descripcion: string;
   tema: string;
-  publicarAt: Date;
+  /** `undefined` = no tocar la fecha que tenga; `null` = quitarla. */
+  publicarAt: Date | null | undefined;
   contenido: string;
   textoAlternativo: string;
 }
@@ -49,8 +57,8 @@ export function validarFicha(cruda: unknown): Ficha | { error: string } {
   const descripcion = texto(f.descripcion, 600);
   if (!descripcion) return { error: "descripcion" };
   if (!esTema(f.tema)) return { error: "tema" };
-  const publicarAt = leerFecha(f.publicarAt);
-  if (!publicarAt) return { error: "publicarAt" };
+  const publicarAt = f.publicarAt == null ? (f.publicarAt as null | undefined) : leerFecha(f.publicarAt);
+  if (f.publicarAt != null && !publicarAt) return { error: "publicarAt" };
   const contenido = texto(f.contenido, 20_000);
   if (!contenido) return { error: "contenido" };
   const textoAlternativo = texto(f.textoAlternativo, 1_500);

@@ -27,10 +27,10 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   ) {
     return NextResponse.json({ error: "Campos inválidos" }, { status: 400 });
   }
-  // Datos de las infografías: lo que no llega, no se toca.
+  // Datos de las infografías: lo que no llega, no se toca. `publicarAt: null` quita la fecha.
   const fecha = leerFecha(publicarAt);
   if (
-    (tema !== undefined && !esTema(tema)) || (publicarAt !== undefined && !fecha) ||
+    (tema !== undefined && !esTema(tema)) || (publicarAt != null && !fecha) ||
     [contenido, textoAlternativo].some((t) => t !== undefined && (typeof t !== "string" || t.length > 20_000))
   ) {
     return NextResponse.json({ error: "Revise el tema, la fecha y los textos" }, { status: 400 });
@@ -41,7 +41,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     data: {
       titulo, descripcion, publicado: !!publicado,
       tema: tema as string | undefined,
-      publicarAt: fecha ?? undefined,
+      publicarAt: publicarAt === null ? null : fecha ?? undefined,
       contenido: contenido as string | undefined,
       textoAlternativo: textoAlternativo as string | undefined,
     },

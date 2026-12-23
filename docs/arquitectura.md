@@ -144,6 +144,8 @@ Ideas con diseño ya escrito o aplazadas a propósito hasta tener evidencia de u
 - **Razonamiento multi-paso y memoria conversacional corta** para el asistente
   (diseño en [`diseno/agente-multi-paso-memoria.md`](diseno/agente-multi-paso-memoria.md)).
   Se implementará cuando la telemetría muestre consultas compuestas que hoy fallen.
+- **Servidor propio**, sin Supabase ni Vercel, con meta a finales de 2027
+  (apuntes en [`diseno/servidor-propio.md`](diseno/servidor-propio.md)).
 - **Orquestación multi-worker**: repartir pasos entre Workers especializados. Aplazada;
   hoy un solo Worker es suficiente.
 - **Membresía recurrente** (PayPal Subscriptions) para desbloquear biblioteca y chat sin

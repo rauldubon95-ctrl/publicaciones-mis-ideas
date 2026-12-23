@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 import { canonicalUrl } from "@/lib/seo";
 import { unstable_cache } from "next/cache";
 import { TEMAS } from "@/lib/infografias";
+import TarjetaInfografia from "@/components/TarjetaInfografia";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
@@ -17,15 +18,16 @@ const getComics = unstable_cache(
   async () =>
     prisma.comic.findMany({
       // Incluye las programadas: la fecha se compara al mostrar, para que salgan puntuales aunque esto esté en memoria.
-      where: { publicado: true, paginas: { some: {} } },
-      orderBy: [{ publicarAt: "desc" }, { creadoAt: "desc" }],
+      where: { publicado: true, paginas: { some: { orden: 1 } } },
+      // Primero las de fecha más reciente (suelen hablar de algo que acaba de pasar); después, por su número.
+      orderBy: [{ publicarAt: { sort: "desc", nulls: "last" } }, { numero: "asc" }, { creadoAt: "desc" }],
       select: {
         id: true, slug: true, titulo: true, descripcion: true, creadoAt: true, tipo: true, tema: true, publicarAt: true,
         _count: { select: { paginas: true } },
         paginas: { take: 1, orderBy: { orden: "asc" }, select: { imageUrl: true, caption: true } },
       },
     }),
-  ["comics-publicados-v3"],
+  ["comics-publicados-v4"],
   { revalidate: 300, tags: ["comics"] }
 );
 
@@ -34,8 +36,8 @@ function esPdf(url: string, caption: string | null): boolean {
   return limpio.endsWith(".pdf") || caption === "__pdf__";
 }
 
-/** Cuántas infografías se ven antes de «Ver todas». */
-const RECIENTES = 8;
+/** Cuántas infografías de cada tema se ven antes de «Ver las…». */
+const POR_TEMA = 4;
 
 export default async function ComicsPage({ searchParams }: { searchParams: Promise<{ tema?: string | string[] }> }) {
   const { tema } = await searchParams;
@@ -43,11 +45,8 @@ export default async function ComicsPage({ searchParams }: { searchParams: Promi
   const todos = (await getComics()).filter((c) => !c.publicarAt || new Date(c.publicarAt) <= ahora);
   const comics = todos.filter((c) => c.tipo !== "infografia");
   const infografias = todos.filter((c) => c.tipo === "infografia");
-  const temas = TEMAS.filter((t) => infografias.some((i) => i.tema === t.nombre));
+  const temas = TEMAS.map((t) => ({ ...t, infografias: infografias.filter((i) => i.tema === t.nombre) })).filter((t) => t.infografias.length > 0);
   const elegido = temas.find((t) => t.slug === tema);
-  const visibles = elegido
-    ? infografias.filter((i) => i.tema === elegido.nombre)
-    : tema === "todas" ? infografias : infografias.slice(0, RECIENTES);
   const filtros = [{ nombre: "Todos los temas", slug: "todas", punto: "" }, ...temas];
 
   return (
@@ -96,39 +95,34 @@ export default async function ComicsPage({ searchParams }: { searchParams: Promi
             </nav>
           )}
 
-          <ul className="grid grid-cols-2 gap-4 sm:gap-6 md:grid-cols-3 lg:grid-cols-4">
-            {visibles.map((c, i) => (
-              <li key={c.id}>
-                <Link href={`/comics/${c.slug}`} className="group block h-full">
-                  <article className="flex h-full flex-col overflow-hidden rounded-xl border border-zinc-200 bg-white transition-shadow group-hover:shadow-md group-hover:shadow-zinc-200/60">
-                    {/* Solo la parte de arriba de la imagen; el título va en texto, justo debajo. */}
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={c.paginas[0].imageUrl}
-                      alt=""
-                      width={1080}
-                      height={1350}
-                      fetchPriority={i === 0 ? "high" : undefined}
-                      loading={i >= 4 ? "lazy" : undefined}
-                      className="aspect-4/5 w-full border-b border-zinc-100 object-cover object-top"
-                    />
-                    <h3 className="px-3 pt-3 font-serif text-base font-semibold leading-snug text-zinc-900 transition-colors group-hover:text-amber-700 sm:px-4 sm:text-lg">
-                      {c.titulo}
-                    </h3>
-                    <p className="mt-auto px-3 pb-3 pt-2 text-xs text-zinc-600 sm:px-4 sm:pb-4">
-                      {c.tema} · {formatFecha(c.publicarAt ?? c.creadoAt)}
+          <div className="space-y-12">
+            {(elegido ? [elegido] : temas).map((t, grupo) => {
+              const visibles = elegido ? t.infografias : t.infografias.slice(0, POR_TEMA);
+              return (
+                <section key={t.slug} aria-labelledby={`h-${t.slug}`}>
+                  <h3 id={`h-${t.slug}`} className="flex items-center gap-2.5 font-serif text-xl font-semibold text-zinc-900">
+                    <span aria-hidden="true" className={`h-2.5 w-2.5 rounded-full ${t.punto}`} />
+                    {t.nombre}
+                  </h3>
+                  <p className="mb-4 mt-1 text-sm text-zinc-600">{t.resumen}</p>
+                  <ul className="grid grid-cols-2 gap-4 md:grid-cols-4 lg:gap-6">
+                    {visibles.map((c, i) => (
+                      <li key={c.id}>
+                        <TarjetaInfografia titulo="h4" infografia={c} prioritaria={grupo === 0 && i === 0} diferida={grupo > 0 || i >= POR_TEMA} />
+                      </li>
+                    ))}
+                  </ul>
+                  {visibles.length < t.infografias.length && (
+                    <p className="mt-4">
+                      <Link href={`/comics?tema=${t.slug}#infografias`} className="inline-flex min-h-10 items-center text-sm text-brand-700 underline underline-offset-4">
+                        Ver las {t.infografias.length} de tema {t.nombre.toLowerCase()}
+                      </Link>
                     </p>
-                  </article>
-                </Link>
-              </li>
-            ))}
-          </ul>
-
-          {visibles.length < infografias.length && !elegido && (
-            <p className="mt-6">
-              <Link href="/comics?tema=todas#infografias" className="btn-secondary">Ver las {infografias.length} infografías</Link>
-            </p>
-          )}
+                  )}
+                </section>
+              );
+            })}
+          </div>
         </section>
       )}
 

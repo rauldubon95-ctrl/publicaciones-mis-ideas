@@ -248,9 +248,15 @@ fallo del código.
 
 ### Infografías
 39. **Son cómics con `tipo = "infografia"`** (`lib/infografias.ts`) y viven en `/comics`; no abras otra sección. Toda consulta
-    pública de `Comic` filtra con `comicVisible()` (publicado, con imagen y con `publicarAt` ya cumplida); si el resultado
+    pública de `Comic` filtra con `comicVisible()` (publicado, con imagen principal y sin fecha pendiente); si el resultado
     queda en caché, compara la fecha al mostrarlo. Tras cambiar un cómic, `revalidateTag("comics", { expire: 0 })`. Se cargan en
-    `/admin/comics/infografias`. No se avisan por correo.
+    `/admin/comics/infografias`. No se avisan por correo. `publicarAt` es opcional (sin ella se ve al tener imagen); al cargar
+    textos, `undefined` no toca la fecha y `null` la quita. La imagen principal es la página de `orden` 1; el boletín largo es la
+    página con `caption = BOLETIN` (`orden` 2) de la **misma** infografía: no le abras página propia ni la cuentes como principal.
+
+### Hacia un servidor propio (meta: finales de 2027)
+40. **No añadas funciones exclusivas de Supabase o de Vercel** si hay una forma estándar: base con Prisma y SQL normal, archivos
+    a través de `lib/supabase-admin.ts`. Inventario y orden en [`docs/diseno/servidor-propio.md`](docs/diseno/servidor-propio.md).
 
 ## 6. Comandos
 

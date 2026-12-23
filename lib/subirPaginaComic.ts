@@ -18,3 +18,15 @@ export async function subirPaginaComic(comicId: string, archivo: File, opciones:
   if (!subida.ok) throw new Error("Error al subir el archivo");
   return pedir("paginas", { imageUrl: publicUrl, ...opciones }, "Error al guardar la página");
 }
+
+export const AVISO_FORMATO = "no tiene el formato de una infografía (1080 × 1920) ni el de un boletín (más largo)";
+
+/** Distingue por la proporción: 1080 × 1920 es la infografía; mucho más alta que ancha, su boletín. */
+export async function claseDeImagen(archivo: File): Promise<"infografia" | "boletin" | null> {
+  const img = await createImageBitmap(archivo).catch(() => null);
+  if (!img) return null;
+  const proporcion = img.height / img.width;
+  img.close();
+  if (proporcion > 1.2 && proporcion < 2) return "infografia";
+  return proporcion >= 2 && proporcion < 6 ? "boletin" : null;
+}

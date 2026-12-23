@@ -368,3 +368,13 @@ las más instructivas.
   fecha, o sin imagen, para el público no existe (ni en la lista, ni en el mapa del sitio, ni el título en la pestaña).
 - **Carga:** `/admin/comics/infografias` recibe juntos el archivo de textos y las imágenes, y las empareja por número.
 - **Descartado:** el envío semanal por correo y subir además la versión larga como imagen (repetía el texto en letra pequeña).
+
+### 39. Infografías por tema, con fecha opcional y su boletín al lado
+- **Contexto:** la serie creció (infografía y boletín largo por cada número) y publicar una por semana dejaba de tener sentido:
+  quien llega busca un tema, no una fecha.
+- **Decisión:** `/comics` las agrupa por tema (cuatro de cada uno y un enlace al resto) y cada página lleva a otras del mismo
+  tema y a los libros, series y recursos que cita. Sin fecha, se ven desde que tienen su imagen; con fecha, aparecen solas ese
+  día. Llevan fecha los textos que hablan de algo que todavía no ocurre.
+- **El boletín no es otra página:** es la segunda imagen de la misma infografía, para verla o descargarla. Así el texto no se
+  duplica en dos direcciones. Al subir imágenes, el sitio las distingue por su proporción. Corrige lo descartado en la 38.
+- **Peso:** las tarjetas piden una copia reducida de la imagen; el boletín solo se descarga si alguien lo abre.

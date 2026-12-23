@@ -2,8 +2,8 @@
 import { useEffect, useState, useRef } from "react";
 import { useRouter, useParams } from "next/navigation";
 import Link from "next/link";
-import { subirPaginaComic } from "@/lib/subirPaginaComic";
-import { TEMAS } from "@/lib/infografias";
+import { AVISO_FORMATO, claseDeImagen, subirPaginaComic } from "@/lib/subirPaginaComic";
+import { BOLETIN, TEMAS } from "@/lib/infografias";
 
 interface Pagina { id: string; imageUrl: string; orden: number; caption: string | null }
 interface Comic  {
@@ -61,10 +61,15 @@ export default function EditarComicPage() {
     }).finally(() => setCargando(false));
   }, [id, router]);
 
+  async function cargarPaginas() {
+    const r = await fetch(`/api/admin/comics/${id}/paginas`);
+    if (r.ok) setPaginas(await r.json());
+  }
+
   async function handleGuardar(e: React.FormEvent) {
     e.preventDefault();
     setGuardando(true); setErrorGuardar("");
-    const infografia = comic?.tipo === "infografia" ? { tema, publicarAt: `${publicarAt}:00-06:00`, contenido, textoAlternativo } : {};
+    const infografia = comic?.tipo === "infografia" ? { tema, publicarAt: publicarAt ? `${publicarAt}:00-06:00` : null, contenido, textoAlternativo } : {};
     const res = await fetch(`/api/admin/comics/${id}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
@@ -81,13 +86,15 @@ export default function EditarComicPage() {
     setSubiendo(true); setErrorUpload("");
 
     try {
+      const infografia = comic?.tipo === "infografia";
+      const clase = infografia ? await claseDeImagen(file) : null;
+      if (infografia && !clase) throw new Error(`El archivo ${AVISO_FORMATO}.`);
       // Un PDF se marca con caption="__pdf__" para abrirlo con el visor (ver app/comics/[slug]/page.tsx).
-      const nueva: Pagina = await subirPaginaComic(id, file, {
-        caption: file.type === "application/pdf" ? "__pdf__" : caption,
-        reemplazar: comic?.tipo === "infografia",
+      await subirPaginaComic(id, file, {
+        caption: clase === "boletin" ? BOLETIN : file.type === "application/pdf" ? "__pdf__" : caption,
+        reemplazar: infografia,
       });
-      if (comic?.tipo === "infografia") setPaginas([]);
-      setPaginas((prev) => [...prev, nueva]);
+      await cargarPaginas();
       setCaption("");
     } catch (err) {
       setErrorUpload(err instanceof Error ? err.message : "Error desconocido");
@@ -104,7 +111,7 @@ export default function EditarComicPage() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ paginaId }),
     });
-    setPaginas((prev) => prev.filter((p) => p.id !== paginaId).map((p, i) => ({ ...p, orden: i + 1 })));
+    await cargarPaginas();
   }
 
   if (cargando) return <div className="flex items-center justify-center min-h-[60vh]"><p className="text-zinc-400 text-sm">Cargando…</p></div>;
@@ -142,8 +149,9 @@ export default function EditarComicPage() {
                   </select>
                 </div>
                 <div>
-                  <label htmlFor="inf-fecha" className={labelClass}>Se publica (hora de El Salvador)</label>
-                  <input id="inf-fecha" type="datetime-local" value={publicarAt} onChange={(e) => setPublicarAt(e.target.value)} required className="input" />
+                  <label htmlFor="inf-fecha" className={labelClass}>Fecha de publicación (opcional)</label>
+                  <input id="inf-fecha" type="datetime-local" value={publicarAt} onChange={(e) => setPublicarAt(e.target.value)} aria-describedby="inf-fecha-ayuda" className="input" />
+                  <p id="inf-fecha-ayuda" className="mt-1 text-xs text-zinc-600">Vacía: se ve desde ya. Con fecha: aparece sola ese día, hora de El Salvador.</p>
                 </div>
               </div>
               <div>
@@ -247,7 +255,7 @@ export default function EditarComicPage() {
                       </div>
                     ) : (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={p.imageUrl} alt={p.caption ?? `Página ${p.orden}`} className="w-full h-full object-cover" />
+                      <img src={p.imageUrl} alt={p.caption === BOLETIN ? "Boletín" : p.caption ?? `Página ${p.orden}`} className="w-full h-full object-cover" />
                     )}
                     <div className="absolute inset-0 bg-black/0 group-hover:bg-black/30 transition-colors flex items-center justify-center">
                       <button onClick={() => handleEliminarPagina(p.id)}
@@ -258,7 +266,7 @@ export default function EditarComicPage() {
                   </div>
                   <div className="px-3 py-2">
                     <span className="text-xs font-mono text-zinc-400">#{p.orden}</span>
-                    {p.caption && p.caption !== "__pdf__" && <p className="text-xs text-zinc-500 mt-0.5 line-clamp-2">{p.caption}</p>}
+                    {p.caption && p.caption !== "__pdf__" && <p className="text-xs text-zinc-500 mt-0.5 line-clamp-2">{p.caption === BOLETIN ? "Boletín" : p.caption}</p>}
                   </div>
                 </div>
               );
