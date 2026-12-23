@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 
 interface Estado {
@@ -9,6 +9,7 @@ interface Estado {
   errores?: number;
   ultimoId?: number;
   mensaje?: string;
+  pendientes?: number;
   error?: string;
   detalle?: string;
 }
@@ -18,7 +19,7 @@ export default function EmbedBackfillPage() {
   const [iteracion, setIteracion] = useState(0);
   const [estado, setEstado] = useState<Estado>({});
   const [log, setLog] = useState<string[]>([]);
-  const [detenerFlag, setDetenerFlag] = useState(false);
+  const detener = useRef(false);
 
   function agregarLog(msg: string) {
     setLog((prev) => [...prev.slice(-40), `[${new Date().toLocaleTimeString()}] ${msg}`]);
@@ -26,11 +27,11 @@ export default function EmbedBackfillPage() {
 
   async function iniciarBackfill() {
     setCorriendo(true);
-    setDetenerFlag(false);
+    detener.current = false;
     setIteracion(0);
     setEstado({});
     setLog([]);
-    agregarLog("Iniciando backfill de embeddings...");
+    agregarLog("Actualizando el índice…");
 
     let iter = 0;
     let seguir = true;
@@ -67,14 +68,14 @@ export default function EmbedBackfillPage() {
         setEstado(data);
 
         if (data.status === "completo") {
-          agregarLog(`✅ COMPLETO. Total procesados: ${data.procesados ?? "?"}. Errores: ${data.errores ?? 0}.`);
+          agregarLog(`✅ Completo: ${data.procesados ?? "?"} fragmentos en el índice.`);
           seguir = false;
         } else {
-          agregarLog(`Iter ${iter}: procesados=${data.procesados ?? 0}, errores=${data.errores ?? 0}, últimoId=${data.ultimoId ?? "?"}`);
+          agregarLog(`Lote ${iter}: ${data.procesados ?? 0} listos${data.pendientes !== undefined ? `, faltan ${data.pendientes}` : ""}${data.errores ? `, ${data.errores} con error` : ""}`);
         }
 
         // Detener manual
-        if (detenerFlag) {
+        if (seguir && detener.current) {
           agregarLog("⏸ Detenido por el usuario.");
           break;
         }
@@ -94,17 +95,16 @@ export default function EmbedBackfillPage() {
     <div className="max-w-4xl mx-auto p-6">
       <div className="mb-6">
         <Link href="/admin" className="text-sm text-zinc-500 hover:underline">← Volver al admin</Link>
-        <h1 className="text-2xl font-bold mt-2">Sincronizar embeddings (Vectorize)</h1>
+        <h1 className="text-2xl font-bold mt-2">Índice de búsqueda del asistente</h1>
         <p className="text-sm text-zinc-600 mt-1">
-          Llena el índice <code className="text-xs bg-zinc-100 px-1 rounded">sociologia-embeddings</code> con
-          los 804 documentos del corpus de D1. Procesa en lotes de 10, es reanudable si se corta.
+          Úsalo después de «Sincronizar artículos» o de publicar textos nuevos. Si se corta, vuelve a pulsar: sigue donde quedó.
         </p>
       </div>
 
       <div className="bg-amber-50 border border-amber-200 rounded p-4 mb-6 text-sm text-amber-900">
-        <strong>Qué hace:</strong> por cada documento en D1, genera su embedding con Workers AI
-        (<code>@cf/baai/bge-large-en-v1.5</code>, 1024 dims) y lo sube al índice Vectorize.
-        Costo: entra dentro del plan gratis de Workers AI. Tiempo: ~2-3 minutos para 804 documentos.
+        <strong>Qué cuenta:</strong> fragmentos, no artículos. Cada texto se corta en partes cortas para que el asistente
+        encuentre el pasaje exacto, así que el número es mucho mayor que el de tus publicaciones. Deja esta pestaña abierta
+        hasta que diga «Completo». El asistente puede tardar unos minutos más en usar lo nuevo.
       </div>
 
       <div className="flex gap-3 mb-6">
@@ -113,11 +113,11 @@ export default function EmbedBackfillPage() {
           disabled={corriendo}
           className="px-6 py-3 bg-zinc-900 text-white rounded font-medium hover:bg-zinc-700 disabled:opacity-40 disabled:cursor-not-allowed"
         >
-          {corriendo ? `Procesando... (iter ${iteracion})` : "Iniciar backfill"}
+          {corriendo ? `Actualizando… (lote ${iteracion})` : "Actualizar índice"}
         </button>
         {corriendo && (
           <button
-            onClick={() => setDetenerFlag(true)}
+            onClick={() => { detener.current = true; agregarLog("Deteniendo al terminar este lote…"); }}
             className="px-4 py-3 bg-white border border-zinc-300 rounded text-zinc-700 hover:bg-zinc-50"
           >
             Detener
@@ -128,7 +128,7 @@ export default function EmbedBackfillPage() {
       {(estado.procesados !== undefined || estado.status) && (
         <div className="grid grid-cols-3 gap-4 mb-6">
           <div className="bg-white border border-zinc-200 rounded p-4">
-            <div className="text-xs text-zinc-500 uppercase tracking-wide">Procesados</div>
+            <div className="text-xs text-zinc-500 uppercase tracking-wide">Fragmentos listos</div>
             <div className="text-3xl font-bold mt-1">{estado.procesados ?? 0}</div>
           </div>
           <div className="bg-white border border-zinc-200 rounded p-4">
