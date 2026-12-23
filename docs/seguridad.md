@@ -50,7 +50,9 @@ un proyecto desarrollado con asistencia de IA. Para reportar un problema, ver
 
 ### Pagos
 - El precio se lee de la base de datos, nunca del cliente.
-- Webhook con **firma verificada** e **idempotencia** por evento.
+- Webhook con **firma verificada** e **idempotencia** por evento; si algo falla, el evento no se da por
+  procesado y PayPal lo reenvía (decisión 36).
+- La página de regreso solo captura la orden que el servidor guardó en ese mismo pedido.
 - Accesos con caducidad y, para descargas, tope por pedido; enlaces de acceso de un solo
   propósito enviados al correo del comprador.
 

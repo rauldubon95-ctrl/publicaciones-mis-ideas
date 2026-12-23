@@ -127,7 +127,9 @@ fallo del código.
 15. El webhook de PayPal es **idempotente** (tabla de eventos procesados) y discrimina por
     prefijo de `custom_id`: `contenido:`, `libro:`, `recurso:`, `dashboard:`; sin prefijo =
     donación. Al cambiar la forma de la petición a PayPal, revisa también la forma de la
-    **respuesta**.
+    **respuesta**. El evento se anota **después** de aplicarlo y un fallo responde 500 para que PayPal lo
+    reenvíe: lee primero y escribe al final. Las páginas de regreso (`/…/exito`, `/donar/gracias`) solo capturan
+    la orden guardada en ese mismo pedido.
 16. Cookies de acceso por contenido: `acc_`, `lib_`, `rec_`, `dash_` (+ 16 caracteres del
     id). Helpers de acceso en `lib/acceso*.ts` con patrón uniforme `tieneAcceso<X>()` /
     `setearCookieAcceso<X>()`.

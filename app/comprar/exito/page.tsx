@@ -37,6 +37,7 @@ export default async function ComprarExitoPage({ searchParams }: Props) {
       select: {
         id: true,
         estado: true,
+        paypalOrderId: true,
         tokenAcceso: true,
         publicacionId: true,
         emailComprador: true,
@@ -45,7 +46,8 @@ export default async function ComprarExitoPage({ searchParams }: Props) {
       },
     });
 
-    if (pedido) {
+    // La orden tiene que ser la de este mismo pedido: los dos datos llegan en la dirección y cualquiera puede cambiarlos.
+    if (pedido && pedido.paypalOrderId === paypalOrderId) {
       titulo = pedido.publicacion.titulo;
       token = pedido.tokenAcceso;
       email = pedido.emailComprador;

@@ -347,3 +347,10 @@ las más instructivas.
   aparte, los archivos de cada almacén. La prueba lo restaura en una base vacía y compara fila por fila. Si un
   archivo no se puede leer, la descarga falla en vez de entregar una copia incompleta.
 - **Fuera del respaldo:** sesiones, contadores de uso y eventos de seguridad (`TABLAS_SIN_RESPALDO`).
+
+### 36. Un aviso de pago se da por recibido solo cuando ya se aplicó
+- **Contexto:** el aviso de PayPal se anotaba antes de aplicarlo; si la base fallaba en medio, no había segundo intento.
+- **Decisión:** primero se aplica y después se anota; ante un fallo se responde 500 y PayPal lo reenvía. Repetirlo es
+  inofensivo: una compra solo pasa a pagada desde pendiente, y el correo con el enlace sale solo esa vez.
+- **También:** la página de regreso comprueba que la orden sea la de ese pedido antes de capturarla.
+- **Límite:** si la compra queda guardada y falla solo el correo, PayPal no reenvía; se usa «Reenviar enlace» en el panel.

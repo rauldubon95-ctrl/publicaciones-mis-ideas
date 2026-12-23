@@ -29,13 +29,14 @@ export default async function ComprarDashboardExitoPage({ searchParams }: Props)
     const pedido = await prisma.pedidoDashboard.findUnique({
       where: { id: pedido_id },
       select: {
-        id: true, estado: true, tokenAcceso: true, tableroId: true,
+        id: true, estado: true, paypalOrderId: true, tokenAcceso: true, tableroId: true,
         emailComprador: true, nombreComprador: true, montoCentavos: true,
         tablero: { select: { titulo: true, slug: true } },
       },
     });
 
-    if (pedido) {
+    // La orden tiene que ser la de este mismo pedido: los dos datos llegan en la dirección y cualquiera puede cambiarlos.
+    if (pedido && pedido.paypalOrderId === paypalOrderId) {
       titulo = pedido.tablero.titulo;
       token  = pedido.tokenAcceso;
       email  = pedido.emailComprador;
