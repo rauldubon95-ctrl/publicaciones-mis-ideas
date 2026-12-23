@@ -89,7 +89,7 @@ export default async function PdfPage({ params }: Props) {
 
         {/* Pie de página */}
         <footer className="pdf-footer">
-          <span>Raúl Dubón</span>
+          <span>Raúl Dubón · rauldubon.org</span>
           <span>{publicacion.publicadoAt ? formatFecha(publicacion.publicadoAt) : ""}</span>
         </footer>
       </div>

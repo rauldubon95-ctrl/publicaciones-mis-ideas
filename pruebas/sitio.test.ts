@@ -380,6 +380,7 @@ describe("Acceso", () => {
     const nadie = visitante();
     assert.equal(destino(await nadie.pedir("/api/libros/libro-de-pago/descargar")), "/libros/libro-de-pago");
     const gratis = await nadie.pedir("/api/libros/libro-gratis/descargar");
+    assert.match(gratis.headers.get("content-disposition") ?? "", /raul-dubon_libro-gratis\.pdf/);
     assert.deepEqual(Buffer.from(await gratis.arrayBuffer()), PDF);
   });
 
@@ -394,7 +395,12 @@ describe("Acceso", () => {
       const rs = await Promise.all(Array.from({ length: LIMITE_DESCARGAS + 3 }, () => quien.pedir(ruta)));
       const buenas = rs.filter((r) => r.status === 200);
       assert.equal(buenas.length, LIMITE_DESCARGAS);
-      for (const r of buenas) assert.ok((await r.text()).includes(contiene));
+      for (const r of buenas) {
+        assert.match(r.headers.get("content-disposition") ?? "", /filename="raul-dubon_/);
+        const texto = await r.text();
+        assert.ok(texto.includes(contiene));
+        assert.equal(texto.includes("https://rauldubon.org/recursos/recurso-de-pago"), p.nombre === "recurso");
+      }
       assert.match(destino(await quien.pedir(ruta)), /acceso=limite/);
     });
 

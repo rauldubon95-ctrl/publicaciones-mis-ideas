@@ -4,6 +4,7 @@ import { consumirDescargaLibro } from "@/lib/accesoLibro";
 import { isAdminAuthorized } from "@/lib/adminAuth";
 import { descargarDesdeBucket, BUCKET_LIBROS } from "@/lib/supabase-admin";
 import { checkRateLimitDb, getIp } from "@/lib/security";
+import { nombreDescarga } from "@/lib/firmaDescarga";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -79,7 +80,7 @@ export async function GET(
     status: 200,
     headers: {
       "Content-Type": "application/pdf",
-      "Content-Disposition": `attachment; filename="${slug}.pdf"`,
+      "Content-Disposition": `attachment; filename="${nombreDescarga(`${slug}.pdf`)}"`,
       "Content-Length": String(blob.size),
       "X-Content-Type-Options": "nosniff",
       "Cache-Control": "private, no-store",
