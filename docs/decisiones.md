@@ -404,3 +404,13 @@ las más instructivas.
   distinto de `maxDuration`), y sin los motores de Prisma que no se usan (`outputFileTracingExcludes`). Queda en unos 84 MB.
 - **Consecuencia:** una ruta nueva no declara `maxDuration`. Los cambios se juntan y se publican de una vez.
 - **Cómo se mide:** `npx vercel build` en una copia aparte y se suman las carpetas de `.vercel/output/functions`.
+
+### 44. Las series de infografías comparten una sola numeración
+- **Contexto:** la Serie II venía numerada del 1 al 52, igual que la Serie I ya publicada. El panel empareja cada imagen por el
+  número de su nombre y reemplaza la que hubiera: subirla tal cual habría cambiado las imágenes de la Serie I.
+- **Decisión:** el número es único en todo el sitio. La Serie II ocupa del 53 al 104 y sus archivos se llaman `53_….png` y
+  `53_…-boletin.png`; en la imagen se conserva «Serie II · N.º 1». Se publica por tema y sin fecha, como en la 39, así que las
+  imágenes no llevan fecha impresa ni prometen un envío semanal.
+- **Enlaces entre series:** cada ficha nueva enlaza a la Serie I, a libros y a recursos ya publicados, y las de la Serie I
+  enlazan de vuelta. No se enlaza a una infografía con fecha pendiente: para el público todavía no existe.
+- **Cómo se comprueba:** antes de subir una serie, se ensaya la carga en el panel con una base local que ya tenga las anteriores.

@@ -256,6 +256,8 @@ fallo del código.
     `/admin/comics/infografias`. No se avisan por correo. `publicarAt` es opcional (sin ella se ve al tener imagen); al cargar
     textos, `undefined` no toca la fecha y `null` la quita. La imagen principal es la página de `orden` 1; el boletín largo es la
     página con `caption = BOLETIN` (`orden` 2) de la **misma** infografía: no le abras página propia ni la cuentes como principal.
+    **El `numero` no se repite entre series:** el panel empareja cada imagen por el número de su nombre y reemplaza la anterior.
+    La Serie I usa del 1 al 52 y la Serie II del 53 al 104 (N.º de la serie + 52); una serie nueva sigue desde 105.
 
 ### Hacia un servidor propio (meta: finales de 2027)
 40. **No añadas funciones exclusivas de Supabase o de Vercel** si hay una forma estándar: base con Prisma y SQL normal, archivos
