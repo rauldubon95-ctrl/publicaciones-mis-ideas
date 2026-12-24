@@ -44,7 +44,7 @@ components/     interfaz
 lib/            lógica de dominio: acceso por tipo de contenido, series, SEO, pagos, correo, D1
 prisma/         esquema (fuente de verdad del modelo)
 pruebas/        pruebas del cobro, el acceso y el respaldo (contra el sitio compilado)
-scripts/        restauración de un respaldo
+scripts/        restauración de un respaldo y regla que decide si Vercel publica
 migrations/sql/ migraciones versionadas (se aplican ANTES de desplegar el código que las usa)
 workers/sociologia/   Worker de IA
 docs/           arquitectura, decisiones, seguridad, proceso, diseños y playbooks
@@ -79,6 +79,8 @@ fallo del código.
    despliegan solos. El Worker se redespliega cuando cambia `workers/sociologia/**`.
    **Junta los cambios y publica una vez**: cada publicación o redespliegue guarda otra copia (~84 MB) y el plan gratuito
    tiene tope. Por lo mismo, ninguna ruta declara `maxDuration`: el límite es uno solo, en `vercel.json` (decisión 43).
+   Si solo cambia documentación (`docs/`, los `.md` de la raíz y los del Worker), `scripts/omitir-publicacion.sh` evita la
+   publicación. Un archivo nuevo que el sitio lea no va ahí: su cambio no se publicaría (decisión 45).
 3. **Migraciones primero.** Si el código nuevo lee columnas nuevas, la migración SQL se
    aplica *antes* del despliegue. Escríbelas aditivas e idempotentes y ensáyalas dos
    veces en una base local.

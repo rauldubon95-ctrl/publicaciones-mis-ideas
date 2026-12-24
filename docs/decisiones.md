@@ -414,3 +414,16 @@ las más instructivas.
 - **Enlaces entre series:** cada ficha nueva enlaza a la Serie I, a libros y a recursos ya publicados, y las de la Serie I
   enlazan de vuelta. No se enlaza a una infografía con fecha pendiente: para el público todavía no existe.
 - **Cómo se comprueba:** antes de subir una serie, se ensaya la carga en el panel con una base local que ya tenga las anteriores.
+
+### 45. Un cambio que solo toca documentación no se publica
+- **Contexto:** Vercel publica con cualquier cambio en `main`. Corregir un documento volvía a compilar el sitio y guardaba otra
+  copia idéntica (43).
+- **Decisión:** antes de compilar, Vercel ejecuta `scripts/omitir-publicacion.sh` (`ignoreCommand` en `vercel.json`). Si desde la
+  última publicación correcta solo cambiaron `docs/`, los `.md` de la raíz o los del Worker, cancela.
+- **Compara con la última publicación correcta, no con el commit anterior:** si no, se saltaría el código que llega en la misma
+  subida que un documento, o el de una publicación que falló.
+- **Ante la duda, publica:** sin ese dato, con historial incompleto o al repetir la misma versión a mano (así se aplica una
+  variable de entorno nueva). Publicar de más cuesta una copia; de menos deja un cambio real fuera sin avisar.
+- **Límite:** según Vercel, una publicación cancelada cuenta igual para el tope diario. Lo que se evita es compilar y guardar.
+- **Para repetir una publicación a mano:** elige la última correcta («Ready»), no una cancelada.
+- **Cómo se comprueba:** `pruebas/publicacion.test.ts`, dentro de `npm test`.

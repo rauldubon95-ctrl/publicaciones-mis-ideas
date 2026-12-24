@@ -191,7 +191,7 @@ export default async function ConfiguracionAdminPage() {
               <ol className="list-decimal pl-4 space-y-0.5">
                 <li>Entra a vercel.com, abre el proyecto de tu sitio y ve a <em>Settings → Environment Variables</em>.</li>
                 <li>Escribe el nombre exacto (el que aparece arriba como «Nombre en Vercel») y su valor, y guarda.</li>
-                <li>Vuelve a desplegar el sitio (<em>Deployments → Redeploy</em>): los datos nuevos se leen en el siguiente despliegue.</li>
+                <li>Vuelve a desplegar el sitio (<em>Deployments → Redeploy</em>): los datos nuevos se leen en el siguiente despliegue. Elige el más reciente que diga <em>Ready</em>, no uno <em>Canceled</em>.</li>
               </ol>
               <p className="mt-2 text-zinc-400">Los nombres exactos de los menús de Vercel pueden cambiar con el tiempo.</p>
             </div>

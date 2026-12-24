@@ -2,6 +2,7 @@
   "buildCommand": "npm run build",
   "installCommand": "npm ci",
   "framework": "nextjs",
+  "ignoreCommand": "bash scripts/omitir-publicacion.sh",
   "regions": ["iad1"],
   "functions": {
     "app/**/*": { "maxDuration": 300 }
