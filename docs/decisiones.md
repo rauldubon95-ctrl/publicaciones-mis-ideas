@@ -413,4 +413,9 @@ las más instructivas.
   imágenes no llevan fecha impresa ni prometen un envío semanal.
 - **Enlaces entre series:** cada ficha nueva enlaza a la Serie I, a libros y a recursos ya publicados, y las de la Serie I
   enlazan de vuelta. No se enlaza a una infografía con fecha pendiente: para el público todavía no existe.
+- **Lo vigila el sitio:** la carga de textos se rechaza completa si un número ya es de otra infografía o se repite en el archivo.
+  Las fichas del mismo archivo sí pueden intercambiar números, y cada una conserva sus imágenes. Antes de reemplazar imágenes, el
+  panel dice cuántas y cuáles; si se cancela, no sube ninguna.
+- **Consecuencia:** la ficha se reconoce por su título. Cambiarlo en el archivo ya no crea una segunda ficha con el mismo número:
+  se rechaza.
 - **Cómo se comprueba:** antes de subir una serie, se ensaya la carga en el panel con una base local que ya tenga las anteriores.

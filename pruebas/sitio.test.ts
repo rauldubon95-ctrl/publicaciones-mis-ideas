@@ -10,6 +10,7 @@ import JSZip from "jszip";
 import { Prisma, type PrismaClient } from "@prisma/client";
 import { LIMITE_DESCARGAS, VENTANA_ACCESO_DIAS } from "@/lib/accesoComun";
 import { correoDeVariable, estadoConfiguracion, variablesSinUso } from "@/lib/configEstado";
+import { avisoDeReemplazo, type ClaseImagen } from "@/lib/infografias";
 import { restaurar } from "@/scripts/restaurar-respaldo";
 import {
   apagar, arrancar, borrarBase, CLAVE_ADMIN, CLAVE_AVISOS_CORREO, crearBase, destino, esperar, FIRMA_BUENA, registroDelSitio, servicios,
@@ -577,6 +578,63 @@ describe("Infografías", () => {
     assert.equal((await cargar(admin, [ficha(1, 1), ficha(2, 1, { titulo: "Mi cómic" })])).status, 409);
     assert.equal((await cargar(admin, [])).status, 400);
     assert.equal(await db.comic.count(), 1);
+  });
+
+  test("un número ya usado por otra infografía, o repetido en el archivo, se rechaza y no guarda nada", async () => {
+    const admin = await entrar();
+    await cargar(admin, [1, 2, 3, 4, 5, 6, 7].map((n) => ficha(n, -1)));
+    const guardadas = async () => (await db.comic.findMany({ orderBy: { slug: "asc" } })).map((c) => [c.numero, c.titulo, c.contenido]);
+    const antes = await guardadas();
+    const otra = (numero: number) => ficha(numero, -1, { titulo: `Otra serie ${numero}` });
+    const rechazo = async (fichas: unknown[]) => {
+      const r = await cargar(admin, fichas);
+      assert.equal(r.status, 409);
+      assert.deepEqual(await guardadas(), antes, "o entran todas o ninguna");
+      return ((await r.json()) as { error: string }).error;
+    };
+
+    // La que sí es válida viene con texto nuevo: tampoco se guarda.
+    const una = await rechazo([ficha(1, -1, { contenido: "Texto nuevo" }), otra(2), otra(53)]);
+    assert.ok(una.includes("2 («Infografía de prueba 2»)") && !una.includes("53") && !una.includes("más"), una);
+    const serie = await rechazo([1, 2, 3, 4, 5, 6, 7].map(otra));
+    assert.ok(serie.includes("5 («Infografía de prueba 5»)") && !serie.includes("de prueba 6") && serie.includes("y 2 más"), serie);
+    const repetido = await rechazo([otra(53), ficha(53, -1, { titulo: "Otra más" })]);
+    assert.ok(repetido.includes("53") && repetido.includes("«Otra serie 53»") && repetido.includes("«Otra más»"), repetido);
+    await rechazo([ficha(1, -1, { numero: 2 })]); // pasar al número de una ficha que no viene en el archivo
+
+    assert.deepEqual(await (await cargar(admin, [otra(53), otra(54)])).json(), { creadas: 2, actualizadas: 0 });
+  });
+
+  test("el mismo archivo se puede volver a cargar, e intercambiar números dentro de él no mueve las imágenes", async () => {
+    const admin = await entrar();
+    const archivo = [ficha(1, -1), ficha(2, -1)];
+    await cargar(admin, archivo);
+    await conImagen(1);
+    assert.deepEqual(await (await cargar(admin, archivo)).json(), { creadas: 0, actualizadas: 2 });
+
+    assert.deepEqual(await (await cargar(admin, [ficha(1, -1, { numero: 2 }), ficha(2, -1, { numero: 1 })])).json(), { creadas: 0, actualizadas: 2 });
+    const ver = async () => (await db.comic.findMany({ where: { slug: { startsWith: "infografia-de-prueba" } }, orderBy: { slug: "asc" }, include: { paginas: true } })).map((c) => [c.numero, c.paginas.length]);
+    assert.deepEqual(await ver(), [[2, 1], [1, 0]]);
+
+    // El número que una ficha deja libre lo puede tomar otra nueva del mismo archivo.
+    const relevo = [ficha(1, -1, { numero: 3 }), ficha(2, -1, { titulo: "Nueva en el dos" })];
+    assert.deepEqual(await (await cargar(admin, relevo)).json(), { creadas: 1, actualizadas: 1 });
+    assert.deepEqual(await ver(), [[3, 1], [1, 0]]);
+  });
+
+  test("antes de reemplazar imágenes se pregunta, con cuántas y cuáles; si no reemplazan nada, no", () => {
+    const fichas = [
+      { id: "a", conImagen: true, conBoletin: true }, { id: "b", conImagen: true, conBoletin: false }, { id: "c", conImagen: false, conBoletin: false },
+    ];
+    const img = (id: string, numero: number, clase: ClaseImagen = "infografia") => ({ id, numero, clase });
+    assert.equal(avisoDeReemplazo([], fichas), null);
+    // Sin imagen, con imagen pero sin boletín, y una ficha recién creada que el panel todavía no conoce.
+    assert.equal(avisoDeReemplazo([img("c", 3), img("b", 2, "boletin"), img("nueva", 53)], fichas), null);
+
+    const varias = avisoDeReemplazo([img("b", 10), img("a", 9), img("a", 9, "boletin"), img("c", 3)], fichas) ?? "";
+    assert.ok(varias.includes("reemplazar 3 imágenes") && varias.includes("2 infografías, números: 9, 10\n") && varias.includes("1 boletín, número: 9\n"), varias);
+    const una = avisoDeReemplazo([img("b", 2), img("c", 3)], fichas) ?? "";
+    assert.ok(una.includes("reemplazar 1 imagen que ya está") && una.includes("1 infografía, número: 2\n") && !una.includes("bolet"), una);
   });
 
   test("volver a cargar actualiza el texto sin quitar la pausa; pausar no borra nada", async () => {

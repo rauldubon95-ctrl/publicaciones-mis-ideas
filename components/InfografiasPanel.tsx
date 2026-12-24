@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AVISO_FORMATO, claseDeImagen, subirPaginaComic } from "@/lib/subirPaginaComic";
-import { BOLETIN } from "@/lib/infografias";
+import { avisoDeReemplazo, BOLETIN, type ClaseImagen } from "@/lib/infografias";
 
 interface Infografia {
   id: string; numero: number | null; titulo: string; descripcion: string; slug: string; tema: string | null;
@@ -43,25 +43,34 @@ export default function InfografiasPanel({ infografias, ahora }: { infografias: 
       throw new Error("Falta el archivo de textos, el que termina en «.json»: crea las fichas donde van las imágenes. Súbalo primero, o elíjalo junto con ellas.");
     }
     const fallos: string[] = [];
-    const pendientes = [...archivos];
+    const porSubir: { archivo: File; id: string; numero: number; clase: ClaseImagen }[] = [];
+    setAvance("Revisando las imágenes…");
+    for (const archivo of archivos) {
+      const numero = numeroDe(archivo.name);
+      const id = porNumero.get(numero);
+      const clase = id ? await claseDeImagen(archivo) : null;
+      if (!id) fallos.push(`${archivo.name}: su número no corresponde a ninguna ficha.`);
+      else if (!clase) fallos.push(`${archivo.name}: ${AVISO_FORMATO}.`);
+      else porSubir.push({ archivo, id, numero, clase });
+    }
+    const aviso = avisoDeReemplazo(porSubir, infografias);
+    if (aviso && !confirm(aviso)) return { resumen: "Imágenes: canceló el reemplazo y no se subió ninguna.", fallos };
+
+    const pendientes = [...porSubir];
     let hechas = 0;
     const trabajador = async () => {
-      for (let a = pendientes.shift(); a; a = pendientes.shift()) {
+      for (let i = pendientes.shift(); i; i = pendientes.shift()) {
         try {
-          const id = porNumero.get(numeroDe(a.name));
-          if (!id) throw new Error("su número no corresponde a ninguna ficha");
-          const clase = await claseDeImagen(a);
-          if (!clase) throw new Error(AVISO_FORMATO);
-          await subirPaginaComic(id, a, { reemplazar: true, caption: clase === "boletin" ? BOLETIN : undefined });
+          await subirPaginaComic(i.id, i.archivo, { reemplazar: true, caption: i.clase === "boletin" ? BOLETIN : undefined });
           hechas++;
         } catch (e) {
-          fallos.push(`${a.name}: ${e instanceof Error ? e.message : "no se pudo subir"}.`);
+          fallos.push(`${i.archivo.name}: ${e instanceof Error ? e.message : "no se pudo subir"}.`);
         }
         setAvance(`Imágenes: ${hechas} de ${archivos.length} subidas…`);
       }
     };
     await Promise.all([trabajador(), trabajador(), trabajador()]);
-    return { hechas, fallos };
+    return { resumen: `Imágenes: ${hechas} de ${archivos.length} subidas.`, fallos };
   }
 
   async function alElegir(lista: FileList | null) {
@@ -77,7 +86,7 @@ export default function InfografiasPanel({ infografias, ahora }: { infografias: 
       for (const t of textos) resumen.push(await cargarTextos(t));
       if (imagenes.length > 0) {
         const r = await cargarImagenes(imagenes);
-        resumen.push(`Imágenes: ${r.hechas} de ${imagenes.length} subidas.`);
+        resumen.push(r.resumen);
         fallos.push(...r.fallos);
       }
       setErrores(fallos);
@@ -116,7 +125,7 @@ export default function InfografiasPanel({ infografias, ahora }: { infografias: 
         <p id="ayuda-subir" className="mb-4 text-sm text-zinc-600">
           Elija juntos el archivo de textos (<code>.json</code>), las infografías y los boletines. Cada imagen se empareja por el
           número con que empieza su nombre, por ejemplo <code>07_…png</code>, y el sitio distingue la infografía del boletín por su
-          largo. Si vuelve a subir una, reemplaza a la anterior.
+          largo. Si vuelve a subir una, reemplaza a la anterior; antes de hacerlo le pide confirmación.
         </p>
         <label className="block text-sm font-medium text-zinc-700">
           Archivos

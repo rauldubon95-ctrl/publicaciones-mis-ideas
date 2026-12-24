@@ -21,6 +21,28 @@ export const esTema = (v: unknown): v is string => TEMAS.some((t) => t.nombre ==
  */
 export const BOLETIN = "__boletin__";
 
+export type ClaseImagen = "infografia" | "boletin";
+
+/** Pregunta que se hace antes de subir imágenes que ocupan el lugar de otras; `null` si no reemplazan ninguna. */
+export function avisoDeReemplazo(
+  imagenes: { id: string; numero: number; clase: ClaseImagen }[],
+  fichas: { id: string; conImagen: boolean; conBoletin: boolean }[],
+): string | null {
+  // Por id y no por número: el archivo de textos que se sube junto con las imágenes puede cambiar los números.
+  const porId = new Map(fichas.map((f) => [f.id, f]));
+  const numeros = (clase: ClaseImagen, tiene: "conImagen" | "conBoletin") =>
+    [...new Set(imagenes.filter((i) => i.clase === clase && porId.get(i.id)?.[tiene]).map((i) => i.numero))].sort((a, b) => a - b);
+  const principales = numeros("infografia", "conImagen");
+  const boletines = numeros("boletin", "conBoletin");
+  const total = principales.length + boletines.length;
+  if (total === 0) return null;
+  const linea = (n: number[], uno: string, varios: string) => (n.length > 0 ? `\n• ${n.length} ${n.length === 1 ? uno : varios}: ${n.join(", ")}` : "");
+  return `${total === 1 ? "Va a reemplazar 1 imagen que ya está" : `Va a reemplazar ${total} imágenes que ya están`} en el sitio:\n`
+    + linea(principales, "infografía, número", "infografías, números")
+    + linea(boletines, "boletín, número", "boletines, números")
+    + "\n\nLas anteriores se borran. Si cancela, no se sube ninguna imagen. ¿Continuar?";
+}
+
 /** Lo que ve el público: publicado, con su imagen principal y sin una fecha pendiente. */
 export function comicVisible(ahora = new Date()): Prisma.ComicWhereInput {
   return { publicado: true, paginas: { some: { orden: 1 } }, OR: [{ publicarAt: null }, { publicarAt: { lte: ahora } }] };
