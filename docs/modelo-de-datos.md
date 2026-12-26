@@ -106,7 +106,7 @@ Mapa de mantenimiento de la base de datos. La **fuente de verdad del modelo** es
   simplemente porque aún no se ha vendido ninguno.
 - **`EmailEnvio`** — antes se escribía y nada la leía; ahora la lee `/admin/suscriptores` y el editor.
 - **`DescargaLibro`** — las filas anteriores a la decisión 45 no tienen país ni origen: esa columna de país
-  existía, pero no se llenaba. `/admin/libros` y la ficha pública del libro muestran el conteo de todas las filas.
+  existía, pero no se llenaba. `/admin/libros` cuenta todas las filas; la ficha pública del libro deja fuera las directas o automáticas.
 
 Ninguna tabla del esquema está sin uso en el código. Antes de borrar cualquiera, comprueba además que
 no la lea el Worker del asistente ni un informe externo.

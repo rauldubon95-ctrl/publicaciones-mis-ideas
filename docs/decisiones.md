@@ -424,5 +424,7 @@ las más instructivas.
 - **El PDF de un texto:** se cuenta al pulsar «PDF» en el artículo o «Descargar PDF» en la vista de impresión. Contar solo el
   segundo perdería a casi todos: el cuadro de imprimir se abre solo. Si al final se guardó, el sitio no puede saberlo.
 - **Lo anterior no se borra ni se corrige:** queda «sin clasificar», porque no hay forma de saber de dónde vino.
+- **El número público de cada libro** deja de sumar las directas o automáticas (`DESCARGAS_PUBLICAS`) y conserva las sin
+  clasificar: restarlas supondría que ninguna fue de una persona, y eso tampoco se sabe.
 - **Límites:** es una señal, no una prueba; un navegador muy antiguo o un enlace directo compartido caen en «directas». Las
   infografías se descargan del almacén sin pasar por el sitio y no se cuentan. Las del administrador tampoco.

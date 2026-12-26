@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import { after } from "next/server";
 import { prisma } from "@/lib/prisma";
 
@@ -9,6 +10,12 @@ import { prisma } from "@/lib/prisma";
 export function desdeEnlaceDelSitio(cabeceras: { get(nombre: string): string | null }): boolean {
   return cabeceras.get("sec-fetch-site") === "same-origin";
 }
+
+/**
+ * Las que suman en el número que ve el público en cada libro: todas menos las directas o automáticas. Las anteriores
+ * a la medición (null) se conservan; por eso no vale «distinto de false», que en SQL también las dejaría fuera.
+ */
+export const DESCARGAS_PUBLICAS: Prisma.DescargaLibroWhereInput = { OR: [{ desdeEnlace: true }, { desdeEnlace: null }] };
 
 /** Anota la descarga de un archivo ya autorizado. No cuenta las del administrador ni las consultas HEAD. */
 export function registrarDescarga(

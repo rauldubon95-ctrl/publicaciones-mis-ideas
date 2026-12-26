@@ -684,6 +684,20 @@ describe("Descargas", () => {
     });
   }
 
+  test("el número público de un libro no suma las directas o automáticas, pero conserva las anteriores a la medición", async () => {
+    const { id } = await db.libro.create({
+      data: {
+        slug: "libro-conteo", titulo: "Libro conteo", descripcion: "d", precioCentavos: 0, urlPdf: "pdfs/gratis.pdf", publicado: true,
+        descargas: { create: [{}, { desdeEnlace: true }, { desdeEnlace: true }, { desdeEnlace: false }] },
+      },
+    });
+    const ficha = await (await visitante().pedir("/libros/libro-conteo")).text();
+    assert.equal(ficha.match(/>(\d+)(?:<!-- -->)? descargas</)?.[1], "3");
+    const lista = (await (await visitante().pedir("/api/libros")).json()) as { id: string; _count: { descargas: number } }[];
+    assert.equal(lista.find((l) => l.id === id)?._count.descargas, 3);
+    await db.libro.delete({ where: { id } });
+  });
+
   test("PDF de un texto: abrir la dirección no cuenta; pulsar sí, salvo el administrador", async () => {
     const quien = visitante();
     const filas = () => db.descargaPdf.findMany({ where: { publicacionId: "art-libre" }, select: { desdeEnlace: true } });

@@ -233,6 +233,7 @@ fallo del código.
 36a. **Toda descarga de un archivo se anota con `registrarDescarga()` (`lib/descargas.ts`)**, después de comprobar el acceso.
     En el panel, «descarga» = `desdeEnlace = true` (salió de un enlace del sitio); las directas o automáticas y las anteriores
     a la medición (`null`) solo se ven aparte, en «Qué se ha descargado». No vuelvas a contar un PDF por abrir su página.
+    El número público de un libro usa `DESCARGAS_PUBLICAS` (sin las directas, con las anteriores).
 
 ### Enlaces externos y libros
 37. **Los enlaces de compra y los perfiles sociales son `<a href>` directos, nunca una ruta propia que

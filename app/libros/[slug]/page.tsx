@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { DESCARGAS_PUBLICAS } from "@/lib/descargas";
 import { tieneAccesoLibro } from "@/lib/accesoLibro";
 import { isAdminAuthorized } from "@/lib/adminAuth";
 import Image from "next/image";
@@ -52,7 +53,7 @@ export default async function LibroPage({ params, searchParams }: Props) {
   const acceso = (await searchParams)?.acceso;
   const libro = await prisma.libro.findUnique({
     where: { slug, publicado: true },
-    include: { _count: { select: { descargas: true } } },
+    include: { _count: { select: { descargas: { where: DESCARGAS_PUBLICAS } } } },
   });
   if (!libro) notFound();
 
