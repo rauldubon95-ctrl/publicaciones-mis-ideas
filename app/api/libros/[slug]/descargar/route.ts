@@ -5,6 +5,7 @@ import { isAdminAuthorized } from "@/lib/adminAuth";
 import { descargarDesdeBucket, BUCKET_LIBROS } from "@/lib/supabase-admin";
 import { checkRateLimitDb, getIp } from "@/lib/security";
 import { nombreDescarga } from "@/lib/firmaDescarga";
+import { registrarDescarga } from "@/lib/descargas";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -36,11 +37,11 @@ export async function GET(
   if (!libro) return NextResponse.json({ error: "No encontrado" }, { status: 404 });
 
   const esDePago = libro.precioCentavos != null && libro.precioCentavos > 0;
+  const adminOk = await isAdminAuthorized();
 
   if (esDePago) {
     // El admin descarga siempre y no consume tope. El comprador pasa por
     // consumirDescargaLibro: valida compra + vigencia + tope y suma 1 descarga.
-    const adminOk = await isAdminAuthorized();
     if (!adminOk) {
       const r = await consumirDescargaLibro(libro.id);
       if (!r.ok) {
@@ -66,12 +67,7 @@ export async function GET(
     return NextResponse.json({ error: "Archivo no disponible" }, { status: 404 });
   }
 
-  const ua = req.headers.get("user-agent") ?? "";
-  const dispositivo = /mobile|android|iphone|ipad/i.test(ua) ? "mobile" : "desktop";
-
-  prisma.descargaLibro
-    .create({ data: { libroId: libro.id, dispositivo } })
-    .catch(() => {});
+  registrarDescarga(req, "libro", libro.id, adminOk);
 
   // Stream del blob en vez de bufferizarlo con Buffer.from(arrayBuffer()): así
   // no se mantiene una segunda copia del archivo en memoria (reduce el pico de

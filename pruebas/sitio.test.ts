@@ -654,6 +654,49 @@ test("un «correo para avisos» que no es un correo cuenta como faltante, y su v
     else process.env.ADMIN_EMAIL = previo;
   }
 });
+describe("Descargas", () => {
+  const DESDE_LA_PAGINA = { "Sec-Fetch-Site": "same-origin", "x-vercel-ip-country": "SV" };
+  const casos = [
+    { tipo: "libro", ruta: "/api/libros/libro-gratis/descargar", filas: () => db.descargaLibro.findMany({ where: { libroId: "lib-gratis" }, orderBy: { creadoAt: "asc" } }), vaciar: () => db.descargaLibro.deleteMany() },
+    { tipo: "recurso", ruta: "/api/recursos/recurso-libre/descargar", filas: () => db.descargaRecurso.findMany({ orderBy: { creadoAt: "asc" } }), vaciar: () => db.descargaRecurso.deleteMany() },
+    { tipo: "tablero", ruta: "/api/dashboard/tablero-libre/descargar", filas: () => db.descargaTablero.findMany({ orderBy: { creadoAt: "asc" } }), vaciar: () => db.descargaTablero.deleteMany() },
+  ];
+  before(async () => {
+    await db.recursoHtml.create({ data: { slug: "recurso-libre", titulo: "Recurso libre", descripcion: "d", contenido: "<p>abierto</p>", publicado: true } });
+    await db.tablero.create({ data: { slug: "tablero-libre", titulo: "Tablero libre", archivoUrl: "pago.xlsx", archivoNombre: "libre.xlsx", preview: "{}", publicado: true } });
+  });
+
+  for (const { tipo, ruta, filas, vaciar } of casos) {
+    test(`${tipo}: se anota si salió de la página o se pidió directamente; ni HEAD ni el administrador cuentan`, async () => {
+      await vaciar();
+      const quien = visitante();
+      assert.equal((await quien.pedir(ruta, { headers: DESDE_LA_PAGINA })).status, 200);
+      assert.ok(await esperar(async () => (await filas()).length === 1));
+      assert.equal((await (await entrar()).pedir(ruta, { headers: DESDE_LA_PAGINA })).status, 200);
+      assert.equal((await quien.pedir(ruta, { method: "HEAD" })).status, 200);
+      assert.equal((await quien.pedir(ruta)).status, 200);
+      assert.ok(await esperar(async () => (await filas()).length >= 2));
+      await new Promise((r) => setTimeout(r, 200));
+      assert.deepEqual((await filas()).map(({ pais, desdeEnlace }) => ({ pais, desdeEnlace })), [
+        { pais: "SV", desdeEnlace: true },
+        { pais: null, desdeEnlace: false },
+      ]);
+    });
+  }
+
+  test("PDF de un texto: abrir la dirección no cuenta; pulsar sí, salvo el administrador", async () => {
+    const quien = visitante();
+    const filas = () => db.descargaPdf.findMany({ where: { publicacionId: "art-libre" }, select: { desdeEnlace: true } });
+    assert.equal((await quien.pedir("/publicaciones/articulo-libre/pdf")).status, 200);
+    assert.deepEqual(await filas(), []);
+    const pulsar = (desde: Visitante) => desde.pedir("/api/track/pdf", { json: { publicacionId: "art-libre" } });
+    assert.equal((await pulsar(await entrar())).status, 200);
+    assert.deepEqual(await filas(), []);
+    assert.equal((await pulsar(quien)).status, 200);
+    assert.deepEqual(await filas(), [{ desdeEnlace: true }]);
+  });
+});
+
 describe("Visitas", () => {
   test("cuenta la visita una vez y marca aparte las que tienen actividad", async () => {
     const quien = visitante();
@@ -673,7 +716,22 @@ describe("Visitas", () => {
     assert.deepEqual(await filas(), [{ conActividad: true }], "la marca llega aunque cambie la dirección");
     await contar({}, visitante());
 
-    const metricas = (await (await (await entrar()).pedir("/api/admin/metricas")).json()) as { resumen: Record<string, unknown> };
+    // Una descarga anterior a la medición: el panel la muestra aparte y no la suma.
+    await db.descargaPdf.create({ data: { publicacionId: "art-pago", pais: "US" } });
+    type Fila = { tipo: string; titulo: string; ruta: string; desdeEnlace: number; directas: number; sinClasificar: number; ultima: string };
+    const metricas = (await (await (await entrar()).pedir("/api/admin/metricas")).json()) as {
+      resumen: Record<string, unknown>; tablas: { descargasPorContenido: Fila[]; descargasPorPais: unknown };
+    };
+    const hoy = new Date().toISOString().slice(0, 10);
+    const fila = (ruta: string) => metricas.tablas.descargasPorContenido.find((f) => f.ruta === ruta);
+    const esperada = { desdeEnlace: 1, directas: 1, sinClasificar: 0, ultima: hoy };
+    assert.deepEqual(fila("/libros/libro-gratis"), { tipo: "libro", titulo: "Libro gratis", ruta: "/libros/libro-gratis", ...esperada });
+    assert.deepEqual(fila("/recursos/recurso-libre"), { tipo: "recurso", titulo: "Recurso libre", ruta: "/recursos/recurso-libre", ...esperada });
+    assert.deepEqual(fila("/dashboard/tablero-libre"), { tipo: "tablero", titulo: "Tablero libre", ruta: "/dashboard/tablero-libre", ...esperada });
+    assert.deepEqual(fila("/publicaciones/articulo-libre"), { tipo: "texto", titulo: "Artículo libre", ruta: "/publicaciones/articulo-libre", ...esperada, directas: 0 });
+    assert.deepEqual(fila("/publicaciones/articulo-de-pago"), { tipo: "texto", titulo: "Artículo de pago", ruta: "/publicaciones/articulo-de-pago", desdeEnlace: 0, directas: 0, sinClasificar: 1, ultima: hoy });
+    assert.deepEqual(metricas.resumen.descargas, { total: 4, esteMes: 4, sinConfirmarEsteMes: 4 });
+    assert.deepEqual(metricas.tablas.descargasPorPais, [{ pais: "SV", total: 3 }, { pais: "Desconocido", total: 1 }]);
     assert.deepEqual(metricas.resumen.lectura, { medidas: 2, conActividad: 1 });
     assert.equal(metricas.resumen.totalVistas, 2);
   });

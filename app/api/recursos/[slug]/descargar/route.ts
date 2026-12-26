@@ -4,6 +4,7 @@ import { consumirDescargaRecurso } from "@/lib/accesoRecurso";
 import { isAdminAuthorized } from "@/lib/adminAuth";
 import { firmarRecurso, nombreDescarga } from "@/lib/firmaDescarga";
 import { SLUG_JUEGO_COMPLETO } from "@/lib/juego";
+import { registrarDescarga } from "@/lib/descargas";
 
 export const dynamic = "force-dynamic";
 
@@ -20,8 +21,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
   // consumirDescargaRecurso: valida compra + vigencia + tope y suma 1 descarga.
   // La lectura en pantalla (visor HTML) sigue siendo permanente; solo esta
   // descarga del archivo está limitada (anti-reshare, sesión 21).
+  const adminOk = await isAdminAuthorized();
   if (recurso.esPremium) {
-    const adminOk = await isAdminAuthorized();
     if (!adminOk) {
       const r = await consumirDescargaRecurso(recurso.id);
       if (!r.ok) {
@@ -35,6 +36,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
       }
     }
   }
+
+  registrarDescarga(req, "recurso", recurso.id, adminOk);
 
   const nombre = nombreDescarga(`${slug}.html`);
   // El juego ocupa toda la pantalla: una franja al final le estorbaría.

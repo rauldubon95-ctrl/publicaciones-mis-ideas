@@ -189,9 +189,36 @@ model DescargaPdf {
   publicacionId String
   publicacion   Publicacion @relation(fields: [publicacionId], references: [id], onDelete: Cascade)
   pais          String?
+  // En las cuatro tablas de descargas: true = alguien pulsó un enlace o botón del sitio; false = se pidió el
+  // archivo directamente (un programa o un enlace compartido); null = anterior a esta medición.
+  desdeEnlace   Boolean?
   creadoAt      DateTime    @default(now())
 
   @@index([publicacionId])
+  @@index([creadoAt])
+}
+
+model DescargaRecurso {
+  id          String      @id @default(cuid())
+  recursoId   String
+  recurso     RecursoHtml @relation(fields: [recursoId], references: [id], onDelete: Cascade)
+  pais        String?
+  desdeEnlace Boolean
+  creadoAt    DateTime    @default(now())
+
+  @@index([recursoId])
+  @@index([creadoAt])
+}
+
+model DescargaTablero {
+  id          String   @id @default(cuid())
+  tableroId   String
+  tablero     Tablero  @relation(fields: [tableroId], references: [id], onDelete: Cascade)
+  pais        String?
+  desdeEnlace Boolean
+  creadoAt    DateTime @default(now())
+
+  @@index([tableroId])
   @@index([creadoAt])
 }
 
@@ -210,6 +237,7 @@ model RecursoHtml {
   resumenPublico String?         // texto visible antes del muro (fallback a descripcion)
   vistas         VistaRecurso[]
   pedidos        PedidoRecurso[]
+  descargas      DescargaRecurso[]
 }
 
 model PedidoRecurso {
@@ -371,6 +399,7 @@ model Tablero {
   precioCentavos Int?              // null = sin precio; >0 = precio en USD centavos
   resumenPublico String?           // texto visible antes del muro (fallback a descripcion)
   pedidos        PedidoDashboard[]
+  descargas      DescargaTablero[]
 
   @@index([publicado, orden])
 }
@@ -533,6 +562,7 @@ model DescargaLibro {
   creadoAt    DateTime @default(now())
   pais        String?
   dispositivo String?
+  desdeEnlace Boolean?
 
   @@index([libroId])
   @@index([creadoAt])

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { unstable_cache } from "next/cache";
+import { Prisma } from "@prisma/client";
 import { isAdminAuthorized, unauthorizedResponse } from "@/lib/adminAuth";
 import { prisma } from "@/lib/prisma";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
@@ -39,6 +40,21 @@ async function sumarBucketStorage(
   return { archivos, bytes };
 }
 
+// Las cuatro clases de descarga en una sola lista. En todo el panel, «descarga» es la hecha desde un enlace del
+// sitio ("desdeEnlace" = true); las demás solo se ven, aparte, en la tabla «Qué se ha descargado».
+const DESCARGAS = Prisma.sql`(
+  SELECT 'texto' AS tipo, "publicacionId" AS id, pais, "desdeEnlace", "creadoAt" FROM "DescargaPdf"
+  UNION ALL SELECT 'libro', "libroId", pais, "desdeEnlace", "creadoAt" FROM "DescargaLibro"
+  UNION ALL SELECT 'recurso', "recursoId", pais, "desdeEnlace", "creadoAt" FROM "DescargaRecurso"
+  UNION ALL SELECT 'tablero', "tableroId", pais, "desdeEnlace", "creadoAt" FROM "DescargaTablero"
+)`;
+const DESCARGABLES = Prisma.sql`(
+  SELECT 'texto' AS tipo, id, titulo, '/publicaciones/' || slug AS ruta FROM "Publicacion"
+  UNION ALL SELECT 'libro', id, titulo, '/libros/' || slug FROM "Libro"
+  UNION ALL SELECT 'recurso', id, titulo, '/recursos/' || slug FROM "RecursoHtml"
+  UNION ALL SELECT 'tablero', id, titulo, '/dashboard/' || slug FROM "Tablero"
+)`;
+
 // Cómputo pesado (18 queries + recorrido recursivo de Storage) cacheado 2 min.
 // Antes corría en CADA visita al panel (3-8 s). La autenticación se hace fuera
 // del caché (lee cookies); aquí solo van datos agregados, ligeramente diferidos.
@@ -53,8 +69,8 @@ const getMetricas = unstable_cache(
   const [
     totalVistas,
     vistasEstesMes,
-    totalDescargas,
-    descargasEsteMes,
+    descargas,
+    descargasPorContenido,
     totalPublicaciones,
     publicacionesPublicadas,
     totalComentarios,
@@ -74,8 +90,22 @@ const getMetricas = unstable_cache(
   ] = await Promise.all([
     prisma.vistaPublicacion.count(),
     prisma.vistaPublicacion.count({ where: { creadoAt: { gte: inicioMes } } }),
-    prisma.descargaPdf.count(),
-    prisma.descargaPdf.count({ where: { creadoAt: { gte: inicioMes } } }),
+    prisma.$queryRaw<{ total: number; esteMes: number; sinConfirmarEsteMes: number }[]>`
+      SELECT (COUNT(*) FILTER (WHERE "desdeEnlace"))::int AS total,
+        (COUNT(*) FILTER (WHERE "desdeEnlace" AND "creadoAt" >= ${inicioMes}))::int AS "esteMes",
+        (COUNT(*) FILTER (WHERE "desdeEnlace" IS NOT TRUE AND "creadoAt" >= ${inicioMes}))::int AS "sinConfirmarEsteMes"
+      FROM ${DESCARGAS} d
+    `.then((r) => r[0] ?? { total: 0, esteMes: 0, sinConfirmarEsteMes: 0 }),
+    prisma.$queryRaw<{ tipo: string; titulo: string; ruta: string; desdeEnlace: number; directas: number; sinClasificar: number; ultima: string }[]>`
+      SELECT tipo, c.titulo, c.ruta,
+        (COUNT(*) FILTER (WHERE d."desdeEnlace"))::int AS "desdeEnlace",
+        (COUNT(*) FILTER (WHERE NOT d."desdeEnlace"))::int AS directas,
+        (COUNT(*) FILTER (WHERE d."desdeEnlace" IS NULL))::int AS "sinClasificar",
+        TO_CHAR(MAX(d."creadoAt"), 'YYYY-MM-DD') AS ultima
+      FROM ${DESCARGAS} d JOIN ${DESCARGABLES} c USING (tipo, id)
+      GROUP BY tipo, id, c.titulo, c.ruta
+      ORDER BY 4 DESC, COUNT(*) DESC, MAX(d."creadoAt") DESC
+    `,
     prisma.publicacion.count(),
     prisma.publicacion.count({ where: { publicado: true } }),
     prisma.comentario.count(),
@@ -89,7 +119,7 @@ const getMetricas = unstable_cache(
     `,
     prisma.$queryRaw<{ dia: string; total: number }[]>`
       SELECT TO_CHAR("creadoAt" AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS dia, COUNT(*)::int AS total
-      FROM "DescargaPdf" WHERE "creadoAt" >= ${hace30}
+      FROM ${DESCARGAS} d WHERE "desdeEnlace" AND "creadoAt" >= ${hace30}
       GROUP BY dia ORDER BY dia ASC
     `,
     prisma.$queryRaw<{ titulo: string; slug: string; vistas: number; descargas: number }[]>`
@@ -98,7 +128,7 @@ const getMetricas = unstable_cache(
         COUNT(DISTINCT d.id)::int AS descargas
       FROM "Publicacion" p
       LEFT JOIN "VistaPublicacion" v ON v."publicacionId" = p.id
-      LEFT JOIN "DescargaPdf"      d ON d."publicacionId" = p.id
+      LEFT JOIN "DescargaPdf"      d ON d."publicacionId" = p.id AND d."desdeEnlace"
       WHERE p.publicado = true
       GROUP BY p.id, p.titulo, p.slug
       ORDER BY vistas DESC LIMIT 5
@@ -112,7 +142,7 @@ const getMetricas = unstable_cache(
     `,
     prisma.$queryRaw<{ pais: string; total: number }[]>`
       SELECT COALESCE(pais, 'Desconocido') AS pais, COUNT(*)::int AS total
-      FROM "DescargaPdf" WHERE "creadoAt" >= ${hace30}
+      FROM ${DESCARGAS} d WHERE "desdeEnlace" AND "creadoAt" >= ${hace30}
       GROUP BY pais ORDER BY total DESC LIMIT 8
     `,
     prisma.$queryRaw<{ dispositivo: string; total: number }[]>`
@@ -163,14 +193,14 @@ const getMetricas = unstable_cache(
   return {
     resumen: {
       totalVistas, vistasEstesMes,
-      totalDescargas, descargasEsteMes,
+      descargas,
       totalPublicaciones, publicacionesPublicadas,
       totalComentarios, vistasUltimos7,
       totalVistasComics, totalVistasRecursos,
       lectura,
     },
     graficos: { vistasPorDia, descargasPorDia, visitasPorMes },
-    tablas: { topArticulos, vistasPorPais, descargasPorPais, vistasPorDispositivo },
+    tablas: { descargasPorContenido, topArticulos, vistasPorPais, descargasPorPais, vistasPorDispositivo },
     supabase: {
       dbBytes: dbSize,
       storageBytes: storageStats.totalBytes,
@@ -185,7 +215,7 @@ const getMetricas = unstable_cache(
     },
   };
   },
-  ["admin-metricas-2"],
+  ["admin-metricas-3"],
   { revalidate: 120, tags: ["metricas"] }
 );
 

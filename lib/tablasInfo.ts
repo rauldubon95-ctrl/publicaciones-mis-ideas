@@ -39,11 +39,13 @@ export const TABLAS: Record<string, InfoTabla> = {
   VistaPublicacion: { area: "Lectores", descripcion: "Visitas a textos: país, tipo de dispositivo, si hubo señales de una persona y una huella de IP que se borra a los 2 días.", personales: true },
   VistaRecurso: { area: "Lectores", descripcion: "Visitas a recursos: país, dispositivo y huella de IP temporal.", personales: true },
   VistaComic: { area: "Lectores", descripcion: "Visitas a cómics: país, dispositivo y huella de IP temporal.", personales: true },
-  DescargaPdf: { area: "Lectores", descripcion: "Descargas del PDF de un texto (solo país)." },
+  DescargaPdf: { area: "Lectores", descripcion: "Descargas del PDF de un texto: país y si se pidió desde un enlace del sitio." },
 
   // ── Libros, recursos y tableros ──
   Libro: { area: "Libros, recursos y tableros", descripcion: "Tus libros en PDF a la venta o gratis." },
-  DescargaLibro: { area: "Libros, recursos y tableros", descripcion: "Cada descarga de un libro (solo el tipo de dispositivo; la columna de país existe pero no se llena)." },
+  DescargaLibro: { area: "Libros, recursos y tableros", descripcion: "Cada descarga de un libro: país, tipo de dispositivo y si se pidió desde un enlace del sitio." },
+  DescargaRecurso: { area: "Libros, recursos y tableros", descripcion: "Cada descarga de un recurso: país y si se pidió desde un enlace del sitio." },
+  DescargaTablero: { area: "Libros, recursos y tableros", descripcion: "Cada descarga de un Excel: país y si se pidió desde un enlace del sitio." },
   RecursoHtml: { area: "Libros, recursos y tableros", descripcion: "Recursos interactivos (HTML) gratuitos o de pago." },
   Tablero: { area: "Libros, recursos y tableros", descripcion: "Tableros y plantillas de Excel, gratuitos o de pago." },
 

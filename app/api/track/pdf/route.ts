@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { checkRateLimitDb, getIp } from "@/lib/security";
+import { isAdminAuthorized } from "@/lib/adminAuth";
 
 export const dynamic = "force-dynamic";
 
@@ -26,11 +27,11 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: false }, { status: 400 });
     }
 
-    const pais = req.headers.get("x-vercel-ip-country") ?? null;
+    // Llega aquí solo cuando alguien pulsó «PDF» o «Descargar PDF» (ver PrintButton). Las del administrador no cuentan.
+    if (await isAdminAuthorized()) return NextResponse.json({ ok: true });
 
-    prisma.descargaPdf.create({
-      data: { publicacionId, pais },
-    }).catch(() => {});
+    const pais = req.headers.get("x-vercel-ip-country") ?? null;
+    await prisma.descargaPdf.create({ data: { publicacionId, pais, desdeEnlace: true } }).catch(() => {});
 
     return NextResponse.json({ ok: true });
   } catch {

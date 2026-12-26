@@ -43,7 +43,7 @@ Mapa de mantenimiento de la base de datos. La **fuente de verdad del modelo** es
 | `VistaPublicacion` | Visitas a textos: país, tipo de dispositivo, si hubo señales de una persona (`conActividad`; vacío en las anteriores al 22-12-2026) y una huella de IP que se borra a los 2 días. | `app/api/admin/metricas/route.ts`, `app/api/admin/resumen/route.ts`, `app/api/track/route.ts`, `lib/security.ts` |
 | `VistaRecurso` | Visitas a recursos: país, dispositivo y huella de IP temporal. | `app/api/admin/metricas/route.ts`, `app/api/track/route.ts`, `lib/security.ts` |
 | `VistaComic` | Visitas a cómics: país, dispositivo y huella de IP temporal. | `app/api/admin/metricas/route.ts`, `app/api/track/route.ts`, `lib/security.ts` |
-| `DescargaPdf` | Descargas del PDF de un texto (solo país). | `app/api/admin/metricas/route.ts`, `app/api/track/pdf/route.ts` |
+| `DescargaPdf` | Descargas del PDF de un texto: país y si se pidió desde un enlace del sitio (`desdeEnlace`; vacío en las anteriores a esa medición). | `app/api/admin/metricas/route.ts`, `app/api/track/pdf/route.ts` |
 
 ### Libros, recursos y tableros
 
@@ -52,7 +52,9 @@ Mapa de mantenimiento de la base de datos. La **fuente de verdad del modelo** es
 | `RecursoHtml` | Recursos interactivos (HTML) gratuitos o de pago. | `app/admin/recursos/editar/[id]/page.tsx`, `app/api/admin/recursos/[id]/route.ts`, `app/api/admin/recursos/route.ts`, `app/api/recursos/[slug]/descargar/route.ts` (+7) |
 | `Tablero` | Tableros y plantillas de Excel, gratuitos o de pago. | `app/api/admin/tableros/[id]/route.ts`, `app/api/admin/tableros/route.ts`, `app/api/dashboard/[id]/descargar/route.ts`, `app/api/dashboard/[id]/route.ts` (+3) |
 | `Libro` | Tus libros en PDF a la venta o gratis. | `app/admin/libros/editar/[id]/page.tsx`, `app/api/admin/libros/[id]/route.ts`, `app/api/admin/libros/route.ts`, `app/api/admin/monetizacion/route.ts` (+6) |
-| `DescargaLibro` | Cada descarga de un libro (solo el tipo de dispositivo). | `app/api/libros/[slug]/descargar/route.ts` |
+| `DescargaLibro` | Cada descarga de un libro: país, tipo de dispositivo y si se pidió desde un enlace del sitio. | `lib/descargas.ts`, `app/api/admin/metricas/route.ts` |
+| `DescargaRecurso` | Cada descarga de un recurso: país y si se pidió desde un enlace del sitio. | `lib/descargas.ts`, `app/api/admin/metricas/route.ts` |
+| `DescargaTablero` | Cada descarga de un Excel: país y si se pidió desde un enlace del sitio. | `lib/descargas.ts`, `app/api/admin/metricas/route.ts` |
 
 ### Ventas y donaciones
 
@@ -103,9 +105,8 @@ Mapa de mantenimiento de la base de datos. La **fuente de verdad del modelo** es
 - **`PedidoDashboard`** — la función de venta de tableros existe y está conectada; puede estar vacía
   simplemente porque aún no se ha vendido ninguno.
 - **`EmailEnvio`** — antes se escribía y nada la leía; ahora la lee `/admin/suscriptores` y el editor.
-- **`DescargaLibro`** — se escribe al descargar un libro (`app/api/libros/[slug]/descargar`) y se lee
-  como conteo en `/admin/libros`. Guarda solo el dispositivo: su columna `pais` existe pero nunca se
-  llena (a diferencia de `DescargaPdf`). Se borra junto con su libro.
+- **`DescargaLibro`** — las filas anteriores a la decisión 45 no tienen país ni origen: esa columna de país
+  existía, pero no se llenaba. `/admin/libros` y la ficha pública del libro muestran el conteo de todas las filas.
 
 Ninguna tabla del esquema está sin uso en el código. Antes de borrar cualquiera, comprueba además que
 no la lea el Worker del asistente ni un informe externo.

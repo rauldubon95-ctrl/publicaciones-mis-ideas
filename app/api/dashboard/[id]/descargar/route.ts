@@ -4,6 +4,7 @@ import { isAdminAuthorized } from "@/lib/adminAuth";
 import { consumirDescargaDashboard } from "@/lib/accesoDashboard";
 import { descargarDesdeBucket, BUCKET_DATOS } from "@/lib/supabase-admin";
 import { nombreDescarga } from "@/lib/firmaDescarga";
+import { registrarDescarga } from "@/lib/descargas";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -33,8 +34,8 @@ export async function GET(req: NextRequest, { params }: Params) {
   // La lectura en pantalla (tabla + visor Office) sigue siendo permanente; solo
   // esta descarga del Excel está limitada (anti-reshare, sesión 21).
   const esPremium = tablero.esPremium && (tablero.precioCentavos ?? 0) > 0;
+  const adminOk = await isAdminAuthorized();
   if (esPremium) {
-    const adminOk = await isAdminAuthorized();
     if (!adminOk) {
       const r = await consumirDescargaDashboard(tablero.id);
       if (!r.ok) {
@@ -51,6 +52,8 @@ export async function GET(req: NextRequest, { params }: Params) {
 
   const blob = await descargarDesdeBucket(BUCKET_DATOS, tablero.archivoUrl);
   if (!blob) return new NextResponse("Archivo no disponible", { status: 404 });
+
+  registrarDescarga(req, "tablero", tablero.id, adminOk);
 
   const nombre = (tablero.archivoNombre || "dashboard.xlsx").replace(/[^a-zA-Z0-9.\-_]/g, "_");
   // Stream del blob en vez de bufferizarlo con Buffer.from(arrayBuffer()): evita

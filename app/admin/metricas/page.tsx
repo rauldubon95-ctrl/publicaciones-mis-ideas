@@ -10,7 +10,8 @@ import {
 // ─── Tipos ────────────────────────────────────────────────────────────────────
 interface Resumen {
   totalVistas: number; vistasEstesMes: number;
-  totalDescargas: number; descargasEsteMes: number;
+  /** Textos, libros, recursos y Excel. Solo las pedidas desde un enlace del sitio, salvo `sinConfirmarEsteMes`. */
+  descargas: { total: number; esteMes: number; sinConfirmarEsteMes: number };
   totalPublicaciones: number; publicacionesPublicadas: number;
   totalComentarios: number; vistasUltimos7: number;
   totalVistasComics: number; totalVistasRecursos: number;
@@ -20,6 +21,10 @@ interface Resumen {
 interface DatoDia      { dia: string; total: number }
 interface DatoMes      { mes: string; total: number }
 interface TopArticulo  { titulo: string; slug: string; vistas: number; descargas: number }
+interface Descargado {
+  tipo: "texto" | "libro" | "recurso" | "tablero"; titulo: string; ruta: string;
+  desdeEnlace: number; directas: number; sinClasificar: number; ultima: string;
+}
 interface DatoPais     { pais: string; total: number; medidas?: number; conActividad?: number }
 interface DatoDispositivo { dispositivo: string; total: number }
 
@@ -34,7 +39,7 @@ interface SupabaseStats {
 interface Metricas {
   resumen: Resumen;
   graficos: { vistasPorDia: DatoDia[]; descargasPorDia: DatoDia[]; visitasPorMes: DatoMes[] };
-  tablas: { topArticulos: TopArticulo[]; vistasPorPais: DatoPais[]; descargasPorPais: DatoPais[]; vistasPorDispositivo: DatoDispositivo[] };
+  tablas: { descargasPorContenido: Descargado[]; topArticulos: TopArticulo[]; vistasPorPais: DatoPais[]; descargasPorPais: DatoPais[]; vistasPorDispositivo: DatoDispositivo[] };
   supabase: SupabaseStats;
 }
 
@@ -93,6 +98,67 @@ function Metrica({ label, valor, sub, color = "zinc" }: {
       <p className="text-3xl font-serif font-semibold text-zinc-900">{valor.toLocaleString()}</p>
       {sub && <p className="text-xs text-zinc-400 mt-1">{sub}</p>}
     </div>
+  );
+}
+
+// ─── Qué se ha descargado ─────────────────────────────────────────────────────
+const TIPO_DESCARGA = { texto: "PDF de un texto", libro: "Libro", recurso: "Recurso", tablero: "Excel" };
+const ORIGENES = [
+  { campo: "desdeEnlace", nombre: "Desde tu sitio" },
+  { campo: "directas", nombre: "Directas o automáticas" },
+  { campo: "sinClasificar", nombre: "Sin clasificar" },
+] as const;
+
+function QueSeDescarga({ filas }: { filas: Descargado[] }) {
+  return (
+    <section className="bg-white border border-zinc-200 p-6 mb-6">
+      <h2 id="h-descargas" className="text-xs font-semibold text-zinc-500 uppercase tracking-widest mb-4">
+        Qué se ha descargado — desde el inicio
+      </h2>
+      {filas.length === 0 ? (
+        <p className="text-sm text-zinc-600">Todavía no hay descargas.</p>
+      ) : (
+        <div role="region" aria-labelledby="h-descargas" tabIndex={0} className="@container max-h-[32rem] overflow-auto">
+          <table className="w-full border-separate border-spacing-0 text-sm @max-xl:block">
+            <thead className="sticky top-0 z-10 bg-white text-xs text-zinc-500 @max-xl:hidden">
+              <tr>
+                <th scope="col" className="border-b border-zinc-200 pb-2 text-left font-medium">Contenido</th>
+                {ORIGENES.map((o) => (
+                  <th key={o.campo} scope="col" className="w-28 border-b border-zinc-200 pb-2 pl-4 text-right align-bottom font-medium">{o.nombre}</th>
+                ))}
+                <th scope="col" className="w-28 border-b border-zinc-200 pb-2 pl-4 pr-2 text-right align-bottom font-medium">Última</th>
+              </tr>
+            </thead>
+            <tbody className="@max-xl:block">
+              {filas.map((f) => (
+                <tr key={f.ruta} className="@max-xl:block @max-xl:border-b @max-xl:border-zinc-200 @max-xl:py-3 @xl:[&>*]:border-b @xl:[&>*]:border-zinc-100 @xl:[&>*]:py-2.5">
+                  <th scope="row" className="text-left font-normal @max-xl:block">
+                    <Link href={f.ruta} target="_blank" className="font-medium text-zinc-800 hover:text-brand-700">{f.titulo}</Link>
+                    <span className="block text-xs text-zinc-500">{TIPO_DESCARGA[f.tipo]}</span>
+                  </th>
+                  {ORIGENES.map((o) => (
+                    <td key={o.campo} className="tabular-nums @max-xl:block @xl:pl-4 @xl:text-right">
+                      <span className="text-zinc-500 @xl:hidden">{o.nombre}: </span>
+                      <span className={f[o.campo] === 0 ? "text-zinc-500" : "text-zinc-900"}>{f[o.campo].toLocaleString()}</span>
+                    </td>
+                  ))}
+                  <td className="whitespace-nowrap tabular-nums text-zinc-600 @max-xl:block @xl:pl-4 @xl:pr-2 @xl:text-right">
+                    <span className="text-zinc-500 @xl:hidden">Última: </span>
+                    {f.ultima.split("-").reverse().join("/")}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <ul className="mt-4 max-w-2xl list-disc space-y-1 pl-4 text-xs text-zinc-500">
+        <li><strong>Desde tu sitio:</strong> alguien pulsó un enlace o botón de descarga en tus páginas. Es lo que cuentan los demás números de esta pantalla.</li>
+        <li><strong>Directas o automáticas:</strong> pidieron el archivo sin pasar por tu página. Puede ser un programa o alguien con un enlace directo.</li>
+        <li><strong>Sin clasificar:</strong> anteriores a esta medición; no se puede saber de dónde vinieron.</li>
+        <li>Un PDF de texto se cuenta al pulsar «PDF» o «Descargar PDF»; el sitio no puede saber si al final se guardó. Tus descargas como administrador no se cuentan, y las de infografías no se registran.</li>
+      </ul>
+    </section>
   );
 }
 
@@ -309,9 +375,9 @@ export default function MetricasPage() {
           color="brand"
         />
         <Metrica
-          label="PDFs descargados"
-          valor={resumen.descargasEsteMes}
-          sub={`${resumen.totalDescargas.toLocaleString()} en total`}
+          label="Descargas este mes"
+          valor={resumen.descargas.esteMes}
+          sub={`${resumen.descargas.total.toLocaleString()} en total · ${resumen.descargas.sinConfirmarEsteMes.toLocaleString()} más sin confirmar este mes`}
           color="emerald"
         />
         <Metrica
@@ -379,9 +445,11 @@ export default function MetricasPage() {
         <p className="mt-3 text-xs text-zinc-500 max-w-2xl">
           Señales de una persona: la página estuvo a la vista al menos 10 segundos y alguien movió el ratón, tocó la
           pantalla o usó el teclado. El resto solo abrió la página: suelen ser programas automáticos, pero también quien
-          entra y sale enseguida. Los demás números de esta pantalla siguen contando todas las visitas.
+          entra y sale enseguida. Los demás números de visitas de esta pantalla siguen contándolas todas.
         </p>
       </section>
+
+      <QueSeDescarga filas={tablas.descargasPorContenido} />
 
       {/* Gráfico de tendencia */}
       <div className="bg-white border border-zinc-200 p-6 mb-6">
@@ -419,7 +487,7 @@ export default function MetricasPage() {
         )}
       </div>
 
-      <div className="grid sm:grid-cols-2 gap-6 mb-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 mb-6">
         {/* Top artículos */}
         <div className="bg-white border border-zinc-200 p-6">
           <h3 className="text-xs font-semibold text-zinc-400 uppercase tracking-widest mb-4">
@@ -497,7 +565,7 @@ export default function MetricasPage() {
         </div>
       </div>
 
-      <div className="grid sm:grid-cols-2 gap-6 mb-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 mb-6">
         {/* Países - visitas */}
         <div className="bg-white border border-zinc-200 p-6">
           <h3 className="text-xs font-semibold text-zinc-400 uppercase tracking-widest mb-4">
@@ -533,10 +601,10 @@ export default function MetricasPage() {
         {/* Países - descargas */}
         <div className="bg-white border border-zinc-200 p-6">
           <h3 className="text-xs font-semibold text-zinc-400 uppercase tracking-widest mb-4">
-            Descargas PDF por país
+            Descargas por país
           </h3>
           {tablas.descargasPorPais.length === 0 ? (
-            <p className="text-zinc-300 text-sm">Sin datos aún</p>
+            <p className="text-zinc-500 text-sm">Todavía no hay descargas hechas desde tu sitio en los últimos 30 días.</p>
           ) : (
             <div className="space-y-2.5">
               {tablas.descargasPorPais.map((p) => {

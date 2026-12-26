@@ -414,3 +414,15 @@ las más instructivas.
 - **Enlaces entre series:** cada ficha nueva enlaza a la Serie I, a libros y a recursos ya publicados, y las de la Serie I
   enlazan de vuelta. No se enlaza a una infografía con fecha pendiente: para el público todavía no existe.
 - **Cómo se comprueba:** antes de subir una serie, se ensaya la carga en el panel con una base local que ya tenga las anteriores.
+
+### 45. Una descarga cuenta cuando sale de un enlace del sitio
+- **Contexto:** el panel decía cuántos PDF se descargaban, pero no cuáles. Al mirar los datos, la mayoría parecían aperturas
+  automáticas: la vista del PDF anotaba una descarga con solo abrirse, y se abría texto tras texto cada uno o dos minutos.
+- **Decisión:** `/admin/metricas` lista todo lo descargado (textos, libros, recursos y Excel) y separa lo pedido desde un enlace
+  o botón del sitio de lo pedido directamente. Lo dice el navegador en cada petición (`Sec-Fetch-Site`), así que no hace falta
+  guardar ninguna huella de quien descarga. En todo el panel, «descarga» es solo la primera clase.
+- **El PDF de un texto:** se cuenta al pulsar «PDF» en el artículo o «Descargar PDF» en la vista de impresión. Contar solo el
+  segundo perdería a casi todos: el cuadro de imprimir se abre solo. Si al final se guardó, el sitio no puede saberlo.
+- **Lo anterior no se borra ni se corrige:** queda «sin clasificar», porque no hay forma de saber de dónde vino.
+- **Límites:** es una señal, no una prueba; un navegador muy antiguo o un enlace directo compartido caen en «directas». Las
+  infografías se descargan del almacén sin pasar por el sitio y no se cuentan. Las del administrador tampoco.

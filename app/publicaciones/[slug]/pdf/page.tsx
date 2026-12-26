@@ -1,3 +1,4 @@
+import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { formatFecha } from "@/lib/utils";
@@ -6,6 +7,7 @@ import remarkGfm from "remark-gfm";
 import { OPCIONES_NOTAS_AL_PIE_IMPRESION, urlTransformArticulo } from "@/lib/markdownSeguro";
 import { isAdminAuthorized } from "@/lib/adminAuth";
 import { tieneAccesoComprado } from "@/lib/accesoContenido";
+import { desdeEnlaceDelSitio } from "@/lib/descargas";
 import type { Metadata } from "next";
 import PrintButton from "./PrintButton";
 
@@ -49,7 +51,7 @@ export default async function PdfPage({ params }: Props) {
           <a href={`/publicaciones/${slug}`} className="text-brand-300 hover:text-white transition-colors">
             ← Volver al artículo
           </a>
-          <PrintButton publicacionId={publicacion.id} />
+          <PrintButton publicacionId={publicacion.id} desdeEnlace={desdeEnlaceDelSitio(await headers())} />
         </div>
       </div>
 

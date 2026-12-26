@@ -5,7 +5,7 @@ import { CORREO_CONTACTO, DOMICILIO_PUBLICO } from "@/lib/contacto";
 import { AVISO_VERSION, RETENCION_APORTES_DIAS } from "@/lib/privacidadConfig";
 import BorrarAporte from "@/components/BorrarAporte";
 
-const ACTUALIZADO = "23 de diciembre de 2026";
+const ACTUALIZADO = "26 de diciembre de 2026";
 
 export const metadata: Metadata = {
   title: "Aviso de privacidad",
@@ -92,6 +92,11 @@ export default function PrivacidadPage() {
             distinguir personas de programas automáticos) y una huella de tu IP (ver abajo). Sirven para estadísticas y para no
             contar dos veces la misma visita. La huella de IP se borra <strong>como máximo a los 2 días</strong>;
             las estadísticas que quedan no te identifican.
+          </li>
+          <li>
+            <strong>Descargas.</strong> Si descargas un texto, un libro, un recurso o un Excel, se anota cuál, la fecha, el país
+            aproximado y si lo pediste desde un enlace de esta página; en los libros, también el tipo de dispositivo. No se
+            guarda nada que te identifique. Si lo compraste, tu pedido lleva además la cuenta de las descargas usadas.
           </li>
           <li>
             <strong>Seguridad.</strong> Si alguien intenta abusar del sitio (muchos intentos, bots), se registra el tipo de
