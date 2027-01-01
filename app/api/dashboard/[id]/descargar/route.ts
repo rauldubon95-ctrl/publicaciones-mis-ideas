@@ -24,7 +24,7 @@ export async function GET(req: NextRequest, { params }: Params) {
 
   const tablero = await prisma.tablero.findFirst({
     where: { OR: [{ id }, { slug: id }], publicado: true },
-    select: { id: true, slug: true, archivoUrl: true, archivoNombre: true, esPremium: true, precioCentavos: true },
+    select: { id: true, slug: true, archivoUrl: true, archivoNombre: true, esPremium: true },
   });
 
   if (!tablero) return new NextResponse("No encontrado", { status: 404 });
@@ -33,9 +33,8 @@ export async function GET(req: NextRequest, { params }: Params) {
   // consumirDescargaDashboard: valida compra + vigencia + tope y suma 1 descarga.
   // La lectura en pantalla (tabla + visor Office) sigue siendo permanente; solo
   // esta descarga del Excel está limitada (anti-reshare, sesión 21).
-  const esPremium = tablero.esPremium && (tablero.precioCentavos ?? 0) > 0;
   const adminOk = await isAdminAuthorized();
-  if (esPremium) {
+  if (tablero.esPremium) {
     if (!adminOk) {
       const r = await consumirDescargaDashboard(tablero.id);
       if (!r.ok) {

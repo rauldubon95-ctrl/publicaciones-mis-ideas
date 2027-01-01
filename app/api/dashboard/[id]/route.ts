@@ -22,9 +22,8 @@ export async function GET(_req: NextRequest, { params }: Params) {
     return NextResponse.json({ error: "No encontrado" }, { status: 404 });
   }
 
-  const esPremium = tablero.esPremium && (tablero.precioCentavos ?? 0) > 0;
-
-  if (esPremium) {
+  // De pago sin precio = cerrado, no gratis.
+  if (tablero.esPremium) {
     const [admin, acceso] = await Promise.all([
       isAdminAuthorized(),
       tieneAccesoDashboard(tablero.id),

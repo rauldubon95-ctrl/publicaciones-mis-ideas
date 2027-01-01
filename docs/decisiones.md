@@ -440,3 +440,17 @@ las más instructivas.
   el reintento se cobra. Un reembolso sigue siendo definitivo.
 - **Donaciones:** llevan su identificador en `custom_id`, porque el aviso de un reembolso no trae el número de la orden.
 - **Consecuencia:** para un pago en revisión, el acceso depende de que el webhook esté bien configurado en PayPal.
+
+### 47. Los límites se cuentan en un solo paso y lo no publicado no se insinúa
+- **Límites de uso:** `checkRateLimitDb()` primero suma en la base y decide con el número que devuelve. Leer el contador y
+  escribirlo después no sirve cuando varias peticiones llegan a la vez. Va con Prisma y no con SQL a mano porque la tabla guarda
+  las fechas con zona en producción y sin zona en una base local creada desde el esquema.
+- **Suscripción:** cada alta envía un correo a la dirección que alguien escribió, así que hay un tope por correo (3 al día) y otro
+  para todo el sitio (la mitad de `TOPE_DIARIO_RESEND`); la otra mitad queda para los enlaces de compra. Los dos se cuentan antes
+  de mirar si el correo ya está suscrito, para que la respuesta no revele quién lo está. **Costo aceptado:** si un día se agota el
+  tope, quien se suscriba de buena fe verá que intente mañana.
+- **Borradores:** el título y la descripción de una página siguen la misma regla de acceso que su contenido.
+- **Tableros:** de pago y sin precio significa cerrado, no gratis. La ruta de administración valida cómo quedaría el tablero, no
+  solo los campos que llegan.
+- **Filtro del asistente:** los patrones no llevan la bandera `g`, que hace que `.test()` recuerde dónde se quedó entre una
+  pregunta y la siguiente. Una prueba comprueba que no bloquee ninguna pregunta del banco de evaluación.

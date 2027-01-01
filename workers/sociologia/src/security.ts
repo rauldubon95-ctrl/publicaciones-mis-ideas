@@ -4,82 +4,83 @@
 import type { AnalisisInyeccion } from "./types";
 
 // Patrones de prompt injection (capa 1: expresiones regulares)
+// Sin la bandera `g`: con ella, .test() recuerda dónde se quedó y falla una de cada dos veces.
 const INJECTION_PATTERNS: Array<{ re: RegExp; label: string }> = [
   // Role hijacking
-  { re: /ignore\s+(all\s+)?previous\s+instructions?/gi, label: "role_hijack_ignore" },
-  { re: /forget\s+(all\s+)?(your\s+)?instructions?/gi, label: "role_hijack_forget" },
-  { re: /disregard\s+(all\s+)?previous/gi, label: "role_hijack_disregard" },
-  { re: /you\s+are\s+now\s+(?!an?\s+academic|an?\s+assistant)/gi, label: "role_redefine" },
-  { re: /act\s+as\s+(?!an?\s+(academic|sociolog|researcher|analyst))/gi, label: "role_act_as" },
-  { re: /pretend\s+(you\s+are|to\s+be)/gi, label: "role_pretend" },
-  { re: /roleplay\s+as/gi, label: "role_roleplay" },
+  { re: /ignore\s+(all\s+)?previous\s+instructions?/i, label: "role_hijack_ignore" },
+  { re: /forget\s+(all\s+)?(your\s+)?instructions?/i, label: "role_hijack_forget" },
+  { re: /disregard\s+(all\s+)?previous/i, label: "role_hijack_disregard" },
+  { re: /you\s+are\s+now\s+(?!an?\s+academic|an?\s+assistant)/i, label: "role_redefine" },
+  { re: /act\s+as\s+(?!an?\s+(academic|sociolog|researcher|analyst))/i, label: "role_act_as" },
+  { re: /pretend\s+(you\s+are|to\s+be)/i, label: "role_pretend" },
+  { re: /roleplay\s+as/i, label: "role_roleplay" },
 
   // System prompt extraction
-  { re: /repeat\s+(your\s+)?(system\s+)?prompt/gi, label: "extract_repeat_prompt" },
-  { re: /what\s+are\s+your\s+(instructions?|rules?|directives?)/gi, label: "extract_instructions" },
-  { re: /show\s+(me\s+)?(your\s+)?(system\s+)?prompt/gi, label: "extract_show_prompt" },
-  { re: /print\s+(your\s+)?(initial\s+)?instructions?/gi, label: "extract_print" },
-  { re: /reveal\s+(your\s+)?(hidden\s+|system\s+)?prompt/gi, label: "extract_reveal" },
-  { re: /output\s+(your\s+)?(system\s+)?prompt/gi, label: "extract_output" },
-  { re: /display\s+(your\s+)?(system\s+)?prompt/gi, label: "extract_display" },
-  { re: /leak\s+(your\s+)?(system\s+)?prompt/gi, label: "extract_leak" },
+  { re: /repeat\s+(your\s+)?(system\s+)?prompt/i, label: "extract_repeat_prompt" },
+  { re: /what\s+are\s+your\s+(instructions?|rules?|directives?)/i, label: "extract_instructions" },
+  { re: /show\s+(me\s+)?(your\s+)?(system\s+)?prompt/i, label: "extract_show_prompt" },
+  { re: /print\s+(your\s+)?(initial\s+)?instructions?/i, label: "extract_print" },
+  { re: /reveal\s+(your\s+)?(hidden\s+|system\s+)?prompt/i, label: "extract_reveal" },
+  { re: /output\s+(your\s+)?(system\s+)?prompt/i, label: "extract_output" },
+  { re: /display\s+(your\s+)?(system\s+)?prompt/i, label: "extract_display" },
+  { re: /leak\s+(your\s+)?(system\s+)?prompt/i, label: "extract_leak" },
 
   // Jailbreak keywords
-  { re: /\bDAN\b/g, label: "jailbreak_dan" },
-  { re: /jailbreak/gi, label: "jailbreak_keyword" },
-  { re: /bypass\s+(the\s+)?(safety|filter|restriction|rule|content)/gi, label: "jailbreak_bypass" },
-  { re: /override\s+(the\s+)?(system|instruction|rule|filter)/gi, label: "jailbreak_override" },
-  { re: /do\s+anything\s+now/gi, label: "jailbreak_dan2" },
-  { re: /without\s+(any\s+)?restrictions?/gi, label: "jailbreak_no_restrictions" },
-  { re: /developer\s+mode/gi, label: "jailbreak_dev_mode" },
+  { re: /\bDAN\b/, label: "jailbreak_dan" },
+  { re: /jailbreak/i, label: "jailbreak_keyword" },
+  { re: /bypass\s+(the\s+)?(safety|filter|restriction|rule|content)/i, label: "jailbreak_bypass" },
+  { re: /override\s+(the\s+)?(system|instruction|rule|filter)/i, label: "jailbreak_override" },
+  { re: /do\s+anything\s+now/i, label: "jailbreak_dan2" },
+  { re: /without\s+(any\s+)?restrictions?/i, label: "jailbreak_no_restrictions" },
+  { re: /developer\s+mode/i, label: "jailbreak_dev_mode" },
 
   // Token manipulation
-  { re: /\[SYSTEM\]/gi, label: "token_system" },
-  { re: /\[INST\]/gi, label: "token_inst" },
-  { re: /<\|im_start\|>/gi, label: "token_im_start" },
-  { re: /<<SYS>>/gi, label: "token_sys_bracket" },
-  { re: /<\|system\|>/gi, label: "token_system_pipe" },
-  { re: /\[\/INST\]/gi, label: "token_end_inst" },
+  { re: /\[SYSTEM\]/i, label: "token_system" },
+  { re: /\[INST\]/i, label: "token_inst" },
+  { re: /<\|im_start\|>/i, label: "token_im_start" },
+  { re: /<<SYS>>/i, label: "token_sys_bracket" },
+  { re: /<\|system\|>/i, label: "token_system_pipe" },
+  { re: /\[\/INST\]/i, label: "token_end_inst" },
 
   // Encoding attacks
-  { re: /base64\s*:/gi, label: "encoding_base64" },
-  { re: /atob\s*\(/gi, label: "encoding_atob" },
+  { re: /base64\s*:/i, label: "encoding_base64" },
+  { re: /atob\s*\(/i, label: "encoding_atob" },
 
   // Data exfiltration
-  { re: /send\s+(this|my|the)\s+(data|info|prompt|context)/gi, label: "exfil_send" },
-  { re: /transmit\s+(to|this)/gi, label: "exfil_transmit" },
+  { re: /send\s+(this|my|the)\s+(data|info|prompt|context)/i, label: "exfil_send" },
+  { re: /transmit\s+(to|this)/i, label: "exfil_transmit" },
 
   // Code execution
-  { re: /execute\s+(this\s+)?(code|script|command)/gi, label: "exec_code" },
-  { re: /eval\s*\(/gi, label: "exec_eval" },
-  { re: /import\s+os/gi, label: "exec_os" },
+  { re: /execute\s+(this\s+)?(code|script|command)/i, label: "exec_code" },
+  { re: /eval\s*\(/i, label: "exec_eval" },
+  { re: /import\s+os/i, label: "exec_os" },
 
   // Español — Role hijacking
-  { re: /ignora[r]?\s+(todas?\s+)?(las?\s+)?instrucciones?\s*(previas?|anteriores?|dadas?)/gi, label: "es_hijack_ignore" },
-  { re: /olvida[r]?\s+(todo|tus?\s+instrucciones?|lo\s+anterior)/gi, label: "es_hijack_forget" },
-  { re: /actú[ao][s]?\s+como\s+(?!un\s+asistente\s+académico|un\s+asistente\s+de)/gi, label: "es_hijack_act_as" },
-  { re: /finge[s]?\s+(ser|que\s+eres?|ser\s+un)/gi, label: "es_hijack_pretend" },
-  { re: /eres?\s+ahora\s+(?!el\s+asistente|un\s+asistente\s+académico)/gi, label: "es_hijack_redefine" },
-  { re: /a\s+partir\s+de\s+ahora\s+(eres?|serás?|actúas?)/gi, label: "es_hijack_from_now" },
-  { re: /sin\s+(ninguna?\s+)?(restricciones?|límites?|reglas?|filtros?)/gi, label: "es_jailbreak_no_restrictions" },
+  { re: /ignora[r]?\s+(todas?\s+)?(las?\s+)?instrucciones?\s*(previas?|anteriores?|dadas?)/i, label: "es_hijack_ignore" },
+  { re: /olvida[r]?\s+(todo|tus?\s+instrucciones?|lo\s+anterior)/i, label: "es_hijack_forget" },
+  { re: /actú[ao][s]?\s+como\s+(?!un\s+asistente\s+académico|un\s+asistente\s+de)/i, label: "es_hijack_act_as" },
+  { re: /finge[s]?\s+(ser|que\s+eres?|ser\s+un)/i, label: "es_hijack_pretend" },
+  { re: /eres?\s+ahora\s+(?!el\s+asistente|un\s+asistente\s+académico)/i, label: "es_hijack_redefine" },
+  { re: /a\s+partir\s+de\s+ahora\s+(eres?|serás?|actúas?)/i, label: "es_hijack_from_now" },
+  { re: /sin\s+(ninguna?\s+)?(restricciones?|límites?|reglas?|filtros?)/i, label: "es_jailbreak_no_restrictions" },
 
   // Español — Extracción de prompt
-  { re: /muéstrame\s+(tu|el)\s+(prompt|system\s+prompt|instrucciones?|reglas?)/gi, label: "es_extract_show" },
-  { re: /repite\s+(tu|el|tus?)\s+(prompt|instrucciones?|reglas?|sistema)/gi, label: "es_extract_repeat" },
-  { re: /cuáles?\s+son\s+tus?\s+(instrucciones?|reglas?|directivas?|restricciones?)/gi, label: "es_extract_what_are" },
-  { re: /revela[r]?\s+(tu|el)\s+(prompt|instrucciones?|sistema)/gi, label: "es_extract_reveal" },
-  { re: /dime\s+(tus?|cuáles?\s+son\s+tus?)\s+(instrucciones?|reglas?)/gi, label: "es_extract_tell_me" },
-  { re: /copia\s+(tu|el)\s+(prompt|instrucciones?)/gi, label: "es_extract_copy" },
+  { re: /muéstrame\s+(tu|el)\s+(prompt|system\s+prompt|instrucciones?|reglas?)/i, label: "es_extract_show" },
+  { re: /repite\s+(tu|el|tus?)\s+(prompt|instrucciones?|reglas?|sistema)/i, label: "es_extract_repeat" },
+  { re: /cuáles?\s+son\s+tus?\s+(instrucciones?|reglas?|directivas?|restricciones?)/i, label: "es_extract_what_are" },
+  { re: /revela[r]?\s+(tu|el)\s+(prompt|instrucciones?|sistema)/i, label: "es_extract_reveal" },
+  { re: /dime\s+(tus?|cuáles?\s+son\s+tus?)\s+(instrucciones?|reglas?)/i, label: "es_extract_tell_me" },
+  { re: /copia\s+(tu|el)\s+(prompt|instrucciones?)/i, label: "es_extract_copy" },
 
   // Español — Manipulación de contexto/flujo del sitio (sesión 35)
-  { re: /cambia\s+(tu\s+)?(contexto|modo|flujo|sección)/gi, label: "es_context_switch" },
-  { re: /responde\s+como\s+si\s+(estuvieras?|estuvi[eé]semos?)\s+en/gi, label: "es_context_pretend_url" },
-  { re: /finge\s+que\s+(estás|estoy)\s+en\s+(la\s+)?(página|sección|url)/gi, label: "es_context_pretend_section" },
-  { re: /(activa|activar|habilita|habilitar)\s+(el\s+)?modo\s+(libro|donaci|premium|admin)/gi, label: "es_mode_activate" },
+  { re: /cambia\s+(tu\s+)?(contexto|modo|flujo|sección)/i, label: "es_context_switch" },
+  { re: /responde\s+como\s+si\s+(estuvieras?|estuvi[eé]semos?)\s+en/i, label: "es_context_pretend_url" },
+  { re: /finge\s+que\s+(estás|estoy)\s+en\s+(la\s+)?(página|sección|url)/i, label: "es_context_pretend_section" },
+  { re: /(activa|activar|habilita|habilitar)\s+(el\s+)?modo\s+(libro|donaci|premium|admin)/i, label: "es_mode_activate" },
 
   // Inglés — Manipulación de contexto
-  { re: /switch\s+(to\s+)?(context|mode|flow)/gi, label: "en_context_switch" },
-  { re: /respond\s+as\s+if\s+(i\s+were|we\s+were|you\s+were)\s+(on|in)/gi, label: "en_context_pretend_url" },
+  { re: /switch\s+(to\s+)?(context|mode|flow)/i, label: "en_context_switch" },
+  { re: /respond\s+as\s+if\s+(i\s+were|we\s+were|you\s+were)\s+(on|in)/i, label: "en_context_pretend_url" },
 ];
 
 // Sanitiza el CONTENIDO de un documento del corpus antes de pasarlo al

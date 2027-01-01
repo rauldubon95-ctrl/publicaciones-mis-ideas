@@ -82,7 +82,6 @@ export default function TableroPage() {
     );
   }
 
-  const esPremium = !!tablero.esPremium && (tablero.precioCentavos ?? 0) > 0;
   const puedeVer = !tablero.requiereAcceso;
 
   return (
@@ -107,7 +106,7 @@ export default function TableroPage() {
         </div>
       )}
 
-      {esPremium && tablero.esAdmin && (
+      {tablero.esPremium && tablero.esAdmin && (
         <div className="mb-6 flex items-center justify-between gap-4 border border-blue-200 bg-blue-50 rounded-sm px-4 py-2.5">
           <p className="text-sm text-blue-800 font-medium">
             Tablero de pago — estás viendo el contenido completo porque eres admin. Los visitantes deben comprarlo para acceder.
@@ -166,11 +165,15 @@ export default function TableroPage() {
           ) : tablero.descripcion ? (
             <p className="text-zinc-600 leading-relaxed">{tablero.descripcion}</p>
           ) : null}
-          <MuroDashboard
-            tableroId={tablero.id}
-            titulo={tablero.titulo}
-            precioCentavos={tablero.precioCentavos!}
-          />
+          {tablero.precioCentavos ? (
+            <MuroDashboard
+              tableroId={tablero.id}
+              titulo={tablero.titulo}
+              precioCentavos={tablero.precioCentavos}
+            />
+          ) : (
+            <p className="mt-6 text-sm text-zinc-500">Este tablero no está disponible por ahora.</p>
+          )}
         </div>
       )}
 

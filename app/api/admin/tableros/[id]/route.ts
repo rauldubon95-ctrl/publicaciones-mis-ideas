@@ -21,15 +21,13 @@ export async function PUT(req: NextRequest, { params }: Params) {
     return NextResponse.json({ error: "Cuerpo JSON inválido" }, { status: 400 });
   }
 
-  // Si se intenta marcar premium sin precio válido nuevo, exigir que ya haya uno guardado.
-  if (body.esPremium === true) {
-    const precioNuevo = typeof body.precioCentavos === "number" ? body.precioCentavos : null;
-    if (precioNuevo == null) {
-      const actual = await prisma.tablero.findUnique({ where: { id }, select: { precioCentavos: true } });
-      if (!actual?.precioCentavos || actual.precioCentavos < 100) {
-        return NextResponse.json({ error: "El precio mínimo es $1.00 USD para tableros premium." }, { status: 400 });
-      }
-    } else if (precioNuevo < 100) {
+  // Se valida cómo quedaría el tablero, no solo lo que llega: un tablero de pago siempre tiene precio.
+  const precioCentavos = typeof body.precioCentavos === "number" && body.precioCentavos >= 100 ? Math.round(body.precioCentavos) : null;
+  if (body.esPremium !== undefined || body.precioCentavos !== undefined) {
+    const actual = await prisma.tablero.findUnique({ where: { id }, select: { esPremium: true, precioCentavos: true } });
+    if (!actual) return NextResponse.json({ error: "No encontrado" }, { status: 404 });
+    const precioFinal = body.precioCentavos === undefined ? actual.precioCentavos : precioCentavos;
+    if ((body.esPremium ?? actual.esPremium) && (precioFinal ?? 0) < 100) {
       return NextResponse.json({ error: "El precio mínimo es $1.00 USD para tableros premium." }, { status: 400 });
     }
   }
@@ -43,9 +41,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
       ...(body.publicado !== undefined && { publicado: body.publicado }),
       ...(body.orden !== undefined && { orden: body.orden }),
       ...(body.esPremium !== undefined && { esPremium: body.esPremium }),
-      ...(body.precioCentavos !== undefined && {
-        precioCentavos: body.precioCentavos != null && body.precioCentavos >= 100 ? Math.round(body.precioCentavos) : null,
-      }),
+      ...(body.precioCentavos !== undefined && { precioCentavos }),
       ...(body.resumenPublico !== undefined && {
         resumenPublico: typeof body.resumenPublico === "string" && body.resumenPublico.trim()
           ? body.resumenPublico.trim().slice(0, 2000)

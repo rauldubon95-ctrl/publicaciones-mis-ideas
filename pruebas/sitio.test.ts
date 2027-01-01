@@ -312,6 +312,13 @@ for (const p of PRODUCTOS) {
   });
 }
 
+test("un mismo correo no crea más de 3 pedidos por hora, aunque se pidan a la vez", async () => {
+  const email = correoNuevo();
+  const r = await Promise.all(Array.from({ length: 10 }, () => visitante().pedir("/api/libros/comprar", { json: { libroId: "lib-pago", email } })));
+  assert.equal(r.filter((x) => x.status === 200).length, 3);
+  assert.equal(await db.pedidoLibro.count({ where: { emailComprador: email } }), 3);
+});
+
 test("una donación se confirma con el aviso de PayPal", async () => {
   await db.donacion.create({ data: { monto: 500, stripeId: "ORDEN-DON" } });
   await avisoPayPal("COMPLETED", "", { orden: "ORDEN-DON" });
@@ -444,6 +451,18 @@ describe("Acceso", () => {
     assert.match(await (await quien.pedir("/publicaciones/articulo-de-pago")).text(), /3\.00/);
   });
 
+  test("un borrador no muestra ni el título a quien adivina su dirección", async () => {
+    const comun = { publicado: false, contenido: "CUERPO-SIN-PUBLICAR" };
+    await db.publicacion.create({ data: { slug: "borrador", titulo: "TITULO-SIN-PUBLICAR", resumen: "", ...comun } });
+    await db.recursoHtml.create({ data: { slug: "recurso-borrador", titulo: "TITULO-SIN-PUBLICAR", descripcion: "RESUMEN-SIN-PUBLICAR", ...comun } });
+    for (const ruta of ["/publicaciones/borrador", "/publicaciones/borrador/pdf", "/recursos/recurso-borrador"]) {
+      const r = await visitante().pedir(ruta);
+      assert.equal(r.status, 404, ruta);
+      assert.ok(!/SIN-PUBLICAR/.test(await r.text()), ruta);
+    }
+    assert.match(await (await (await entrar()).pedir("/publicaciones/borrador")).text(), /CUERPO-SIN-PUBLICAR/);
+  });
+
   test("quien compró el artículo lo lee completo; al caducar vuelve el muro", async () => {
     const { quien, pedido } = await conCompra(producto("artículo"));
     assert.ok((await (await quien.pedir("/publicaciones/articulo-de-pago")).text()).includes(SECRETO));
@@ -529,6 +548,41 @@ describe("Administración", () => {
     const quien = visitante();
     assert.equal((await quien.pedir("/api/admin/login", { json: { clave: "otra" } })).status, 401);
     assert.equal(quien.galletas.size, 0);
+  });
+
+  test("el límite de intentos aguanta peticiones a la vez, y se levanta al pasar el plazo", async () => {
+    const quien = visitante();
+    const probar = async (clave: string) => (await quien.pedir("/api/admin/login", { json: { clave } })).status;
+    const aLaVez = async () => (await Promise.all(Array.from({ length: 60 }, () => probar("otra")))).filter((e) => e === 401).length;
+    assert.equal(await aLaVez(), 5);
+    assert.equal(await probar(CLAVE_ADMIN), 429, "bloqueado: ni la clave correcta entra");
+    const pasado = new Date(Date.now() - 1000);
+    await db.rateLimitDb.updateMany({ where: { clave: { endsWith: ":login" } }, data: { resetAt: pasado, bloqueadoHasta: pasado } });
+    assert.equal(await aLaVez(), 5, "el plazo nuevo también cuenta bien desde la primera");
+  });
+
+  test("un tablero de pago no puede quedarse sin precio; si pasara, queda cerrado y no gratis", async () => {
+    const id = "tab-sin-precio";
+    await db.tablero.create({
+      data: { id, slug: id, titulo: "T", archivoUrl: "pago.xlsx", archivoNombre: "pago.xlsx", preview: `{"nota":"${SECRETO}"}`, publicado: true, esPremium: true, precioCentavos: 900 },
+    });
+    const admin = await entrar();
+    const cambiar = async (json: Record<string, unknown>) => (await admin.pedir(`/api/admin/tableros/${id}`, { method: "PUT", json })).status;
+    const guardado = () => db.tablero.findUniqueOrThrow({ where: { id }, select: { esPremium: true, precioCentavos: true } });
+    for (const json of [{ precioCentavos: null }, { precioCentavos: 0 }, { precioCentavos: 99 }, { esPremium: true, precioCentavos: null }]) {
+      assert.equal(await cambiar(json), 400, JSON.stringify(json));
+      assert.deepEqual(await guardado(), { esPremium: true, precioCentavos: 900 });
+    }
+    assert.equal(await cambiar({ titulo: "Otro título" }), 200);
+    assert.equal(await cambiar({ precioCentavos: 500 }), 200);
+
+    await db.tablero.update({ where: { id }, data: { precioCentavos: null } });
+    const ficha = await (await visitante().pedir(`/api/dashboard/${id}`)).text();
+    assert.ok(!ficha.includes(SECRETO));
+    assert.equal((await visitante().pedir(`/api/dashboard/${id}/descargar`)).status, 402);
+
+    assert.equal(await cambiar({ esPremium: false, precioCentavos: null }), 200, "dejarlo gratis a propósito sí se puede");
+    assert.ok((await (await visitante().pedir(`/api/dashboard/${id}`)).text()).includes("FRASE-QUE-SOLO-LEE"));
   });
 
   test("ninguna ruta de administración responde sin sesión, ni con una sesión cerrada", async () => {
@@ -840,6 +894,26 @@ describe("Boletín", () => {
     assert.equal((await visitante().pedir("/api/subscribe", { json: { email, website: "" } })).status, 200);
     assert.equal((await db.subscription.findUniqueOrThrow({ where: { email } })).status, "PENDING");
     assert.equal(correosPara(email).length, 1);
+  });
+
+  const olvidarLimites = () => db.rateLimitDb.deleteMany({ where: { clave: { contains: "/api/subscribe" } } });
+
+  test("nadie puede llenar de confirmaciones el buzón de otra persona, aunque cambie de conexión", async () => {
+    await olvidarLimites();
+    const email = correoNuevo();
+    const r = await Promise.all(Array.from({ length: 12 }, () => visitante().pedir("/api/subscribe", { json: { email } })));
+    assert.equal(r.filter((x) => x.status === 200).length, 3);
+    assert.equal(r.filter((x) => x.status === 429).length, 9);
+    assert.equal(correosPara(email).length, 3);
+  });
+
+  test("una avalancha de altas no gasta el cupo de correos que usan las compras", async () => {
+    await olvidarLimites();
+    const r = await Promise.all(Array.from({ length: 60 }, () => visitante().pedir("/api/subscribe", { json: { email: correoNuevo() } })));
+    assert.equal(r.filter((x) => x.status === 200).length, 50);
+    assert.equal(servicios.correos.length, 50);
+    assert.match(((await r.find((x) => x.status === 503)!.json()) as { error: string }).error, /mañana/);
+    await olvidarLimites();
   });
 });
 

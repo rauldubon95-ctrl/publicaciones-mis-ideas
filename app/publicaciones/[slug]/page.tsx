@@ -35,7 +35,8 @@ interface Props {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const p = await prisma.publicacion.findUnique({ where: { slug } });
-  if (!p) return {};
+  // Misma regla que la página: un borrador solo lo ve quien administra, título incluido.
+  if (!p || (!p.publicado && !(await isAdminAuthorized()))) return {};
   const descripcion = recortarDescripcion(p.resumen || p.contenido);
   const url = canonicalUrl(`/publicaciones/${slug}`);
   return {

@@ -21,7 +21,7 @@ interface Props {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
-  const r = await prisma.recursoHtml.findUnique({ where: { slug } });
+  const r = await prisma.recursoHtml.findUnique({ where: { slug, publicado: true } });
   if (!r) return {};
   const descripcion = recortarDescripcion(r.descripcion);
   const url = canonicalUrl(`/recursos/${slug}`);

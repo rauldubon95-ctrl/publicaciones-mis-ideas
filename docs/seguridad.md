@@ -59,12 +59,14 @@ un proyecto desarrollado con asistencia de IA. Para reportar un problema, ver
   propósito enviados al correo del comprador.
 
 ### Correo
+- Las confirmaciones del boletín tienen tope por dirección y por día, aparte del límite por conexión (decisión 47).
 - El dominio publica SPF, DKIM y DMARC con reportes, para detectar mensajes que se hagan pasar por el sitio.
 - Los avisos de correo entrante exigen la firma de Resend y tienen tope diario (decisión 37).
 
 ### Asistente de IA
 - Detección de intentos de manipulación del modelo (*prompt injection*) antes de llegar a él.
 - Corpus restringido por lista blanca; el contenido de pago nunca se indexa.
+- Los patrones de detección tienen pruebas propias, que también vigilan que no bloqueen preguntas académicas.
 - Límites de uso, con un canal de acceso ampliado para el autor mediante tokens de vida corta.
 - No se guarda el texto de las preguntas, salvo que la persona acepte de forma expresa colaborar
   con una (aporte): se verifica en el servidor y en el Worker, caduca y se borra con un código.

@@ -98,7 +98,8 @@ fallo del código.
 8. **Checklist antes de exponer `Publicacion` en una ruta pública:** (a) `select` con lista
    blanca de campos, nunca `include` ni el modelo entero; (b) toda vista que imprima
    `contenido` (PDF, exportaciones, RSS, JSON-LD) aplica la misma regla de acceso que la
-   página principal: `esPremium && !admin && !tieneAccesoComprado`.
+   página principal: `esPremium && !admin && !tieneAccesoComprado`; (c) `generateMetadata` no devuelve nada de un texto sin
+   publicar (salvo a quien administra).
 9. **El contenido de pago no se indexa para el asistente.** La regla vive en
    `lib/d1Sync.ts` (`esPremium` convierte *upsert* en *delete*); toda ruta nueva que
    sincronice debe pasar `esPremium`.

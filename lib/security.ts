@@ -90,51 +90,39 @@ export async function checkRateLimitDb(
   try {
     const clave = `${await huella(ip, "limite")}:${ruta}`;
     limpiezaOportunista();
-    const registro = await prisma.rateLimitDb.findUnique({ where: { clave } });
+    const finVentana = new Date(ahora.getTime() + config.ventanaMs);
+    const finBloqueo = config.bloqueoMs ? new Date(ahora.getTime() + config.bloqueoMs) : null;
+    const estaBloqueado = (r: { bloqueadoHasta: Date | null }) => !!r.bloqueadoHasta && r.bloqueadoHasta > ahora;
 
-    // Si está bloqueado proactivamente
-    if (registro?.bloqueadoHasta && registro.bloqueadoHasta > ahora) {
-      return {
-        permitido: false,
-        bloqueado: true,
-        contador: registro.contador,
-        resetAt: registro.bloqueadoHasta,
-      };
-    }
-
-    // Si expiró la ventana, reiniciar
-    if (!registro || registro.resetAt < ahora) {
-      const resetAt = new Date(ahora.getTime() + config.ventanaMs);
-      await prisma.rateLimitDb.upsert({
+    // Primero se suma (la base lo hace de a una petición) y se decide con el número que devuelve.
+    // Leer el contador y escribirlo después deja pasar a todas las que llegan a la vez.
+    const sumar = () =>
+      prisma.rateLimitDb.upsert({
         where: { clave },
-        create: { clave, contador: 1, resetAt, bloqueadoHasta: null },
-        update: { contador: 1, resetAt, bloqueadoHasta: null },
+        create: { clave, contador: 1, resetAt: finVentana },
+        update: { contador: { increment: 1 } },
       });
-      return { permitido: true, bloqueado: false, contador: 1, resetAt };
+    let registro = await sumar();
+
+    // Plazo vencido: la condición hace que solo una petición lo reinicie, y cada una vuelve a contarse.
+    if (registro.resetAt < ahora && !estaBloqueado(registro)) {
+      await prisma.rateLimitDb.updateMany({
+        where: { clave, resetAt: { lt: ahora } },
+        data: { contador: 0, resetAt: finVentana, bloqueadoHasta: null },
+      });
+      registro = await sumar();
     }
 
-    // Incrementar contador
-    const nuevoContador = registro.contador + 1;
-    const excedido = nuevoContador > config.maxIntentos;
+    if (registro.contador > config.maxIntentos && finBloqueo && !estaBloqueado(registro)) {
+      registro = await prisma.rateLimitDb.update({ where: { clave }, data: { bloqueadoHasta: finBloqueo } });
+    }
 
-    const bloqueadoHasta =
-      excedido && config.bloqueoMs
-        ? new Date(ahora.getTime() + config.bloqueoMs)
-        : null;
-
-    await prisma.rateLimitDb.update({
-      where: { clave },
-      data: {
-        contador: nuevoContador,
-        bloqueadoHasta: excedido && bloqueadoHasta ? bloqueadoHasta : undefined,
-      },
-    });
-
+    const bloqueado = estaBloqueado(registro) || registro.contador > config.maxIntentos;
     return {
-      permitido: !excedido,
-      bloqueado: excedido,
-      contador: nuevoContador,
-      resetAt: bloqueadoHasta ?? registro.resetAt,
+      permitido: !bloqueado,
+      bloqueado,
+      contador: registro.contador,
+      resetAt: estaBloqueado(registro) ? registro.bloqueadoHasta! : registro.resetAt,
     };
   } catch {
     // fail-close: rechazar si DB no disponible (rutas críticas: login, AI)
