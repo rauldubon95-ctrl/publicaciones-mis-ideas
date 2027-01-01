@@ -26,9 +26,10 @@ export default async function GraciasPage({ searchParams }: Props) {
       // La orden tiene que ser la de esta misma donación: los dos datos llegan en la dirección.
       const propia = await prisma.donacion.findFirst({
         where: { id: donacion_id, stripeId: paypalOrderId },
-        select: { id: true },
+        select: { monto: true, moneda: true },
       });
-      const captura = propia && (await capturarOrdenPayPal(paypalOrderId));
+      const captura =
+        propia && (await capturarOrdenPayPal(paypalOrderId, { montoCentavos: propia.monto, moneda: propia.moneda }));
       if (captura?.completado) {
         const montoCentavos = Math.round(parseFloat(captura.monto) * 100);
         const actualizada = await prisma.donacion.updateMany({

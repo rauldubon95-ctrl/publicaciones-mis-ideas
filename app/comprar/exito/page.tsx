@@ -42,6 +42,8 @@ export default async function ComprarExitoPage({ searchParams }: Props) {
         publicacionId: true,
         emailComprador: true,
         nombreComprador: true,
+        montoCentavos: true,
+        moneda: true,
         publicacion: { select: { titulo: true, slug: true } },
       },
     });
@@ -58,7 +60,7 @@ export default async function ComprarExitoPage({ searchParams }: Props) {
         exito = true;
       } else {
         try {
-          const captura = await capturarOrdenPayPal(paypalOrderId);
+          const captura = await capturarOrdenPayPal(paypalOrderId, pedido);
           if (captura.completado) {
             const r = await prisma.pedidoContenido.updateMany({
               where: { id: pedido.id, estado: "PENDIENTE" },

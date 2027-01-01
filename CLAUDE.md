@@ -126,8 +126,9 @@ fallo del código.
 
 ### Pagos y acceso
 15. El webhook de PayPal es **idempotente** (tabla de eventos procesados) y discrimina por
-    prefijo de `custom_id`: `contenido:`, `libro:`, `recurso:`, `dashboard:`; sin prefijo =
-    donación. Al cambiar la forma de la petición a PayPal, revisa también la forma de la
+    prefijo de `custom_id`: `contenido:`, `libro:`, `recurso:`, `dashboard:`, `donacion:` (sin prefijo =
+    donación antigua). Un pago solo completa un pedido si la orden, la moneda y el monto son los de ese pedido y el
+    dinero está cobrado, no en revisión (`correspondeA()` y `capturarOrdenPayPal(orden, precio)`; decisión 46). Al cambiar la forma de la petición a PayPal, revisa también la forma de la
     **respuesta**. El evento se anota **después** de aplicarlo y un fallo responde 500 para que PayPal lo
     reenvíe: lee primero y escribe al final. Las páginas de regreso (`/…/exito`, `/donar/gracias`) solo capturan
     la orden guardada en ese mismo pedido.

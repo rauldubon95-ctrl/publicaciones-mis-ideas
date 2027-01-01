@@ -53,6 +53,8 @@ un proyecto desarrollado con asistencia de IA. Para reportar un problema, ver
 - Webhook con **firma verificada** e **idempotencia** por evento; si algo falla, el evento no se da por
   procesado y PayPal lo reenvía (decisión 36).
 - La página de regreso solo captura la orden que el servidor guardó en ese mismo pedido.
+- Un pago completa un pedido solo si coinciden la orden, la moneda y el monto, y el dinero ya está cobrado. Un reembolso o
+  un contracargo cierran el acceso (decisión 46).
 - Accesos con caducidad y, para descargas, tope por pedido; enlaces de acceso de un solo
   propósito enviados al correo del comprador.
 

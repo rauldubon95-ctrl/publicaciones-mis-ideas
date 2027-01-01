@@ -79,7 +79,8 @@ export async function POST(req: NextRequest) {
     const { id: paypalOrderId, approvalUrl } = await crearOrdenPayPal(
       monto,
       `${appUrl}/donar/gracias?donacion_id=${donacion.id}`,
-      `${appUrl}/donar`
+      `${appUrl}/donar`,
+      { customId: `donacion:${donacion.id}` }
     );
 
     await prisma.donacion.update({

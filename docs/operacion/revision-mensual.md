@@ -25,7 +25,8 @@ miró que suponer que está bien.
 - [ ] **Resend**: entregas y rebotes del mes; el tope diario y mensual de tu plan frente a tus
       suscriptores activos (un aviso envía un correo a cada uno).
 - [ ] **PayPal → desarrolladores → Webhooks**: la dirección del sitio registrada y sin entregas
-      fallidas. Si el panel avisa «PayPal nunca ha avisado», empieza aquí.
+      fallidas. Si el panel avisa «PayPal nunca ha avisado», empieza aquí. Avisos que el sitio atiende y que deben
+      estar marcados: `PAYMENT.CAPTURE.COMPLETED`, `DENIED`, `DECLINED`, `REFUNDED` y `REVERSED`.
 - [ ] **Cloudflare**: el Worker del asistente desplegado y sin errores.
 
 ## 3. Datos

@@ -428,3 +428,15 @@ las más instructivas.
   clasificar: restarlas supondría que ninguna fue de una persona, y eso tampoco se sabe.
 - **Límites:** es una señal, no una prueba; un navegador muy antiguo o un enlace directo compartido caen en «directas». Las
   infografías se descargan del almacén sin pasar por el sitio y no se cuentan. Las del administrador tampoco.
+
+### 46. Un pago completa un pedido solo si es el pago de ese pedido
+- **Contexto:** la firma de un aviso prueba que lo envió PayPal, no que corresponda a un pedido concreto. Además, PayPal separa el
+  estado de la orden del estado del cobro: una orden puede cerrarse con el dinero todavía en revisión.
+- **Decisión:** el aviso y la página de regreso comprueban lo mismo antes de dar acceso: la orden que creó el servidor, la moneda,
+  un monto que cubra el precio guardado en el pedido y el cobro terminado. Si el dinero está en revisión, el pedido sigue
+  pendiente y lo completa el aviso de PayPal cuando se cobra.
+- **Contracargos:** `PAYMENT.CAPTURE.REVERSED` cierra el acceso igual que un reembolso.
+- **Orden de llegada:** PayPal no lo garantiza. Un rechazo atrasado no toca un pedido ya pagado, y un pedido rechazado se completa si
+  el reintento se cobra. Un reembolso sigue siendo definitivo.
+- **Donaciones:** llevan su identificador en `custom_id`, porque el aviso de un reembolso no trae el número de la orden.
+- **Consecuencia:** para un pago en revisión, el acceso depende de que el webhook esté bien configurado en PayPal.

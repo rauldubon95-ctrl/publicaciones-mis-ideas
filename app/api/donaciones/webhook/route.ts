@@ -7,8 +7,11 @@
 //
 // El evento se anota DESPUÉS de aplicarlo. Si algo falla en el camino respondemos
 // 500 y PayPal lo reenvía. Aplicarlo de nuevo es inofensivo: una compra solo pasa a
-// COMPLETADO desde PENDIENTE, y solo esa vez se envía el correo. Por eso cada
+// COMPLETADO una vez, y solo esa vez se envía el correo. Por eso cada
 // función lee primero lo que necesita y escribe al final.
+//
+// La firma dice que el aviso viene de PayPal; no dice que sea el pago de ESTE pedido.
+// Antes de dar acceso se comprueba la orden, la moneda y el monto (correspondeA).
 //
 // La página /donar/gracias sigue capturando el pago como UX rápido para el
 // donante, pero este webhook es el respaldo que garantiza que toda donación
@@ -17,7 +20,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { verificarFirmaWebhookPayPal } from "@/lib/paypal";
+import { cobroCubre, verificarFirmaWebhookPayPal, type Precio } from "@/lib/paypal";
 import { nuevaExpiracionAcceso } from "@/lib/accesoComun";
 import {
   enviarNotificacionDonacion,
@@ -53,6 +56,29 @@ const PREFIJO_CONTENIDO = "contenido:";
 const PREFIJO_LIBRO = "libro:";
 const PREFIJO_RECURSO = "recurso:";
 const PREFIJO_DASHBOARD = "dashboard:";
+const PREFIJO_DONACION = "donacion:";
+
+/** Un pago rechazado puede reintentarse con otra tarjeta; un reembolso es definitivo. */
+const COMPLETABLE = { in: ["PENDIENTE", "FALLIDO"] };
+
+/** PayPal no garantiza el orden de los avisos: un rechazo atrasado no toca un pedido ya pagado o reembolsado. */
+const desdeEstado = (nuevo: string) => (nuevo === "FALLIDO" ? { estado: "PENDIENTE" } : {});
+
+/**
+ * ¿Este cobro es el de este pedido? La orden debe ser la que creó el servidor (si el aviso la trae) y el dinero
+ * debe cubrir el precio. Si no corresponde, se deja anotado y el pedido no cambia: reenviar el aviso no lo arreglaría.
+ */
+function correspondeA(
+  event: PayPalWebhookEvent,
+  pedido: Precio & { id: string; paypalOrderId: string | null }
+): boolean {
+  const orden = event.resource?.supplementary_data?.related_ids?.order_id;
+  const ok =
+    (!orden || !pedido.paypalOrderId || orden === pedido.paypalOrderId) &&
+    cobroCubre(event.resource?.amount, pedido);
+  if (!ok) console.error(`[paypal-webhook] el cobro del aviso ${event.id} no corresponde al pedido ${pedido.id}`);
+  return ok;
+}
 
 export async function POST(req: NextRequest) {
   // Necesitamos el body crudo (texto exacto) para que PayPal pueda verificar la firma.
@@ -113,10 +139,11 @@ export async function POST(req: NextRequest) {
         } else if (esCompraDashboard) {
           await marcarPedidoDashboardPorCustomId(customId, "FALLIDO");
         } else {
-          await marcarDonacionPorOrderId(event, "FALLIDO");
+          await marcarDonacion(event, "FALLIDO");
         }
         break;
       case "PAYMENT.CAPTURE.REFUNDED":
+      case "PAYMENT.CAPTURE.REVERSED": // PayPal devolvió el dinero por su cuenta (contracargo o disputa)
         if (esCompraContenido) {
           await marcarPedidoPorCustomId(customId, "CANCELADO");
         } else if (esCompraLibro) {
@@ -126,7 +153,7 @@ export async function POST(req: NextRequest) {
         } else if (esCompraDashboard) {
           await marcarPedidoDashboardPorCustomId(customId, "CANCELADO");
         } else {
-          await marcarDonacionPorOrderId(event, "CANCELADO");
+          await marcarDonacion(event, "CANCELADO");
         }
         break;
     }
@@ -144,22 +171,30 @@ export async function POST(req: NextRequest) {
   return NextResponse.json({ ok: true });
 }
 
-async function procesarDonacionCompletada(event: PayPalWebhookEvent) {
+/** La donación del aviso: por su identificador o, en las anteriores a usarlo, por el número de la orden. */
+function donacionDelAviso(event: PayPalWebhookEvent) {
+  const customId = event.resource?.custom_id ?? "";
+  if (customId.startsWith(PREFIJO_DONACION)) return { id: customId.slice(PREFIJO_DONACION.length) };
   const orderId = event.resource?.supplementary_data?.related_ids?.order_id;
-  const montoStr = event.resource?.amount?.value;
-  if (!orderId || !montoStr) return;
+  return orderId ? { stripeId: orderId } : null;
+}
+
+async function procesarDonacionCompletada(event: PayPalWebhookEvent) {
+  const cual = donacionDelAviso(event);
+  if (!cual) return;
 
   const donacion = await prisma.donacion.findUnique({
-    where: { stripeId: orderId },
-    select: { id: true, estado: true, correo: true, nombre: true },
+    where: cual,
+    select: { id: true, monto: true, moneda: true, stripeId: true, correo: true, nombre: true },
   });
   if (!donacion) return;
+  const esperado = { id: donacion.id, montoCentavos: donacion.monto, moneda: donacion.moneda, paypalOrderId: donacion.stripeId };
+  if (!correspondeA(event, esperado)) return;
 
-  // updateMany para que el WHERE incluya el estado: solo actualizamos si está
-  // en PENDIENTE. Si ya estaba COMPLETADO (porque la página /donar/gracias se
-  // adelantó), no enviamos doble correo.
+  // updateMany para que el WHERE incluya el estado: si ya estaba COMPLETADO
+  // (porque la página /donar/gracias se adelantó), no enviamos doble correo.
   const r = await prisma.donacion.updateMany({
-    where: { id: donacion.id, estado: "PENDIENTE" },
+    where: { id: donacion.id, estado: COMPLETABLE },
     data: { estado: "COMPLETADO" },
   });
 
@@ -172,7 +207,7 @@ async function procesarDonacionCompletada(event: PayPalWebhookEvent) {
       .join(" ");
     const nombreFinal = nombrePayPal || donacion.nombre || "Anónimo";
     await enviarNotificacionDonacion(
-      montoStr,
+      event.resource?.amount?.value ?? "0",
       nombreFinal,
       donacion.correo,
       donacion.id
@@ -180,14 +215,14 @@ async function procesarDonacionCompletada(event: PayPalWebhookEvent) {
   }
 }
 
-async function marcarDonacionPorOrderId(
+async function marcarDonacion(
   event: PayPalWebhookEvent,
   estado: string
 ) {
-  const orderId = event.resource?.supplementary_data?.related_ids?.order_id;
-  if (!orderId) return;
+  const cual = donacionDelAviso(event);
+  if (!cual) return;
   await prisma.donacion.updateMany({
-    where: { stripeId: orderId },
+    where: { ...cual, ...desdeEstado(estado) },
     data: { estado },
   });
 }
@@ -202,16 +237,20 @@ async function procesarCompraContenidoCompletada(
   const pedido = await prisma.pedidoContenido.findUnique({
     where: { id: pedidoId },
     select: {
+      id: true,
+      montoCentavos: true,
+      moneda: true,
+      paypalOrderId: true,
       tokenAcceso: true,
       emailComprador: true,
       nombreComprador: true,
       publicacion: { select: { titulo: true, slug: true } },
     },
   });
-  if (!pedido) return;
+  if (!pedido || !correspondeA(event, pedido)) return;
 
   const r = await prisma.pedidoContenido.updateMany({
-    where: { id: pedidoId, estado: "PENDIENTE" },
+    where: { id: pedidoId, estado: COMPLETABLE },
     data: {
       estado: "COMPLETADO",
       completadoAt: new Date(),
@@ -234,7 +273,7 @@ async function marcarPedidoPorCustomId(customId: string, estado: string) {
   const pedidoId = customId.slice(PREFIJO_CONTENIDO.length);
   if (!pedidoId) return;
   await prisma.pedidoContenido.updateMany({
-    where: { id: pedidoId },
+    where: { id: pedidoId, ...desdeEstado(estado) },
     data: { estado },
   });
 }
@@ -251,16 +290,20 @@ async function procesarCompraLibroCompletada(
   const pedido = await prisma.pedidoLibro.findUnique({
     where: { id: pedidoId },
     select: {
+      id: true,
+      montoCentavos: true,
+      moneda: true,
+      paypalOrderId: true,
       tokenAcceso: true,
       emailComprador: true,
       nombreComprador: true,
       libro: { select: { titulo: true } },
     },
   });
-  if (!pedido) return;
+  if (!pedido || !correspondeA(event, pedido)) return;
 
   const r = await prisma.pedidoLibro.updateMany({
-    where: { id: pedidoId, estado: "PENDIENTE" },
+    where: { id: pedidoId, estado: COMPLETABLE },
     data: {
       estado: "COMPLETADO",
       completadoAt: new Date(),
@@ -290,7 +333,7 @@ async function marcarPedidoLibroPorCustomId(customId: string, estado: string) {
   const pedidoId = customId.slice(PREFIJO_LIBRO.length);
   if (!pedidoId) return;
   await prisma.pedidoLibro.updateMany({
-    where: { id: pedidoId },
+    where: { id: pedidoId, ...desdeEstado(estado) },
     data: { estado },
   });
 }
@@ -307,16 +350,20 @@ async function procesarCompraRecursoCompletada(
   const pedido = await prisma.pedidoRecurso.findUnique({
     where: { id: pedidoId },
     select: {
+      id: true,
+      montoCentavos: true,
+      moneda: true,
+      paypalOrderId: true,
       tokenAcceso: true,
       emailComprador: true,
       nombreComprador: true,
       recurso: { select: { titulo: true } },
     },
   });
-  if (!pedido) return;
+  if (!pedido || !correspondeA(event, pedido)) return;
 
   const r = await prisma.pedidoRecurso.updateMany({
-    where: { id: pedidoId, estado: "PENDIENTE" },
+    where: { id: pedidoId, estado: COMPLETABLE },
     data: {
       estado: "COMPLETADO",
       completadoAt: new Date(),
@@ -346,7 +393,7 @@ async function marcarPedidoRecursoPorCustomId(customId: string, estado: string) 
   const pedidoId = customId.slice(PREFIJO_RECURSO.length);
   if (!pedidoId) return;
   await prisma.pedidoRecurso.updateMany({
-    where: { id: pedidoId },
+    where: { id: pedidoId, ...desdeEstado(estado) },
     data: { estado },
   });
 }
@@ -363,16 +410,20 @@ async function procesarCompraDashboardCompletada(
   const pedido = await prisma.pedidoDashboard.findUnique({
     where: { id: pedidoId },
     select: {
+      id: true,
+      montoCentavos: true,
+      moneda: true,
+      paypalOrderId: true,
       tokenAcceso: true,
       emailComprador: true,
       nombreComprador: true,
       tablero: { select: { titulo: true } },
     },
   });
-  if (!pedido) return;
+  if (!pedido || !correspondeA(event, pedido)) return;
 
   const r = await prisma.pedidoDashboard.updateMany({
-    where: { id: pedidoId, estado: "PENDIENTE" },
+    where: { id: pedidoId, estado: COMPLETABLE },
     data: {
       estado: "COMPLETADO",
       completadoAt: new Date(),
@@ -402,7 +453,7 @@ async function marcarPedidoDashboardPorCustomId(customId: string, estado: string
   const pedidoId = customId.slice(PREFIJO_DASHBOARD.length);
   if (!pedidoId) return;
   await prisma.pedidoDashboard.updateMany({
-    where: { id: pedidoId },
+    where: { id: pedidoId, ...desdeEstado(estado) },
     data: { estado },
   });
 }

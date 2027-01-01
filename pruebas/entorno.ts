@@ -56,6 +56,8 @@ export const servicios = {
   paypalCaido: false,
   resendCaido: false,
   estadoCaptura: "COMPLETED",
+  /** Lo que PayPal dice del dinero, aparte del estado de la orden. */
+  cobro: {} as { status?: string; value?: string; currency_code?: string },
   /** bucket → ruta → contenido */
   archivos: {} as Record<string, Record<string, Buffer>>,
   archivoIlegible: "",
@@ -63,6 +65,7 @@ export const servicios = {
 export const FIRMA_BUENA = "firma-buena";
 export const CLAVE_AVISOS_CORREO = `whsec_${Buffer.from("clave-solo-de-prueba-0123456789").toString("base64")}`;
 let numeroDeOrden = 0;
+const montoDeOrden = new Map<string, { currency_code: string; value: string }>();
 
 async function cuerpo(req: http.IncomingMessage): Promise<string> {
   const partes: Buffer[] = [];
@@ -94,12 +97,20 @@ const falsos = http.createServer(async (req, res) => {
       servicios.capturas.push(captura[1]);
       return json(201, {
         status: servicios.estadoCaptura,
-        purchase_units: [{ payments: { captures: [{ amount: { value: "0.00" } }] } }],
+        purchase_units: [{ payments: { captures: [{
+          status: servicios.cobro.status ?? servicios.estadoCaptura,
+          amount: {
+            currency_code: servicios.cobro.currency_code ?? montoDeOrden.get(captura[1])?.currency_code ?? "USD",
+            value: servicios.cobro.value ?? montoDeOrden.get(captura[1])?.value ?? "5.00",
+          },
+        }] } }],
       });
     }
     if (ruta.endsWith("/v2/checkout/orders")) {
-      servicios.ordenes.push(JSON.parse(texto) as OrdenPayPal);
+      const orden = JSON.parse(texto) as OrdenPayPal;
+      servicios.ordenes.push(orden);
       const id = `ORDEN-${++numeroDeOrden}`;
+      montoDeOrden.set(id, orden.purchase_units[0].amount);
       return json(201, { id, links: [{ rel: "payer-action", href: `https://www.sandbox.paypal.com/pagar/${id}` }] });
     }
   }

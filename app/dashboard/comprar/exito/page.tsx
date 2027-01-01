@@ -30,7 +30,7 @@ export default async function ComprarDashboardExitoPage({ searchParams }: Props)
       where: { id: pedido_id },
       select: {
         id: true, estado: true, paypalOrderId: true, tokenAcceso: true, tableroId: true,
-        emailComprador: true, nombreComprador: true, montoCentavos: true,
+        emailComprador: true, nombreComprador: true, montoCentavos: true, moneda: true,
         tablero: { select: { titulo: true, slug: true } },
       },
     });
@@ -47,7 +47,7 @@ export default async function ComprarDashboardExitoPage({ searchParams }: Props)
         exito = true;
       } else {
         try {
-          const captura = await capturarOrdenPayPal(paypalOrderId);
+          const captura = await capturarOrdenPayPal(paypalOrderId, pedido);
           if (captura.completado) {
             const r = await prisma.pedidoDashboard.updateMany({
               where: { id: pedido.id, estado: "PENDIENTE" },

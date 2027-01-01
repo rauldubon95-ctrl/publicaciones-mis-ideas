@@ -62,6 +62,7 @@ beforeEach(() => {
   servicios.ordenes.length = servicios.capturas.length = servicios.correos.length = 0;
   servicios.paypalCaido = servicios.resendCaido = false;
   servicios.estadoCaptura = "COMPLETED";
+  servicios.cobro = {};
   servicios.archivoIlegible = "";
 });
 
@@ -97,11 +98,21 @@ async function comprar(p: Producto, extra: Record<string, unknown> = {}) {
   return { quien, email, orden, customId, pedido, url: ((await r.json()) as { url: string }).url };
 }
 
-function avisoPayPal(tipo: string, customId: string, { firma = FIRMA_BUENA, id = `EV-${++serie}`, orden = "" } = {}) {
+/** Sin `monto`, el aviso trae lo que cuesta el producto de ese `custom_id`. */
+function avisoPayPal(
+  tipo: string,
+  customId: string,
+  { firma = FIRMA_BUENA, id = `EV-${++serie}`, orden = "", monto = "", moneda = "USD" } = {},
+) {
+  const centavos = PRODUCTOS.find((p) => customId.startsWith(p.prefijo))?.centavos ?? 500;
   return visitante().pedir("/api/donaciones/webhook", {
     json: {
       id, event_type: `PAYMENT.CAPTURE.${tipo}`,
-      resource: { ...(customId && { custom_id: customId }), amount: { value: "5.00" }, supplementary_data: { related_ids: { order_id: orden } } },
+      resource: {
+        ...(customId && { custom_id: customId }),
+        amount: { value: monto || (centavos / 100).toFixed(2), currency_code: moneda },
+        ...(orden && { supplementary_data: { related_ids: { order_id: orden } } }),
+      },
     },
     headers: {
       "paypal-transmission-id": "t", "paypal-transmission-time": "t", "paypal-cert-url": "c", "paypal-auth-algo": "a",
@@ -119,6 +130,7 @@ async function conCompra(p: Producto, datos: Record<string, unknown> = {}) {
   const entrada = await quien.pedir(p.leer + pedido.tokenAcceso);
   return { pedido, quien, entrada };
 }
+const estadoDe = async (p: Producto, id: string) => (await p.pedidos().findUniqueOrThrow({ where: { id } })).estado;
 const correosPara = (email: string) => servicios.correos.filter((c) => [c.to].flat().includes(email));
 
 const TABLA_PEDIDO: Record<string, string> = { artículo: "PedidoContenido", libro: "PedidoLibro", recurso: "PedidoRecurso", tablero: "PedidoDashboard" };
@@ -187,6 +199,50 @@ for (const p of PRODUCTOS) {
       assert.equal((await p.pedidos().findUniqueOrThrow({ where: { id: pedido.id } })).estado, "PENDIENTE");
       assert.equal(correosPara(email).length, 0);
       assert.match(destino(await quien.pedir(p.leer + pedido.tokenAcceso)), /acceso=invalido/);
+    });
+
+    test("orden completada con el dinero aún en revisión: no da acceso hasta que PayPal avisa que se cobró", async () => {
+      servicios.cobro = { status: "PENDING" };
+      const { customId, pedido, email, quien } = await comprar(p);
+      const html = await (await quien.pedir(`${p.exito}?pedido_id=${pedido.id}&token=${pedido.paypalOrderId}`)).text();
+      assert.ok(!html.includes(pedido.tokenAcceso));
+      assert.equal(await estadoDe(p, pedido.id), "PENDIENTE");
+      assert.equal(correosPara(email).length, 0);
+      await avisoPayPal("COMPLETED", customId, { orden: pedido.paypalOrderId! });
+      assert.equal(await estadoDe(p, pedido.id), "COMPLETADO");
+      assert.equal(correosPara(email).length, 1);
+    });
+
+    test("un cobro menor, en otra moneda o de otra orden no completa la compra", async () => {
+      const { customId, pedido, email, quien } = await comprar(p);
+      for (const raro of [{ monto: "0.01" }, { moneda: "MXN" }, { orden: "ORDEN-DE-OTRO-SITIO" }]) {
+        assert.equal((await avisoPayPal("COMPLETED", customId, raro)).status, 200, "recibido: reenviarlo no lo arregla");
+        assert.equal(await estadoDe(p, pedido.id), "PENDIENTE", JSON.stringify(raro));
+      }
+      for (const cobro of [{ value: "0.01" }, { currency_code: "MXN" }]) {
+        servicios.cobro = cobro;
+        await quien.pedir(`${p.exito}?pedido_id=${pedido.id}&token=${pedido.paypalOrderId}`);
+        assert.equal(await estadoDe(p, pedido.id), "PENDIENTE", JSON.stringify(cobro));
+      }
+      assert.equal(correosPara(email).length, 0);
+    });
+
+    test("un contracargo cierra el acceso, igual que un reembolso", async () => {
+      const { pedido } = await conCompra(p);
+      await avisoPayPal("REVERSED", p.prefijo + pedido.id);
+      assert.equal(await estadoDe(p, pedido.id), "CANCELADO");
+      assert.match(destino(await visitante().pedir(p.leer + pedido.tokenAcceso)), /acceso=invalido/);
+    });
+
+    test("una tarjeta rechazada que se reintenta con éxito da acceso, llegue en el orden que llegue el aviso", async () => {
+      const uno = await comprar(p);
+      await avisoPayPal("DECLINED", uno.customId);
+      assert.equal(await estadoDe(p, uno.pedido.id), "FALLIDO");
+      await avisoPayPal("COMPLETED", uno.customId);
+      assert.equal(await estadoDe(p, uno.pedido.id), "COMPLETADO");
+      await avisoPayPal("DECLINED", uno.customId); // el del primer intento, atrasado
+      assert.equal(await estadoDe(p, uno.pedido.id), "COMPLETADO");
+      assert.equal(correosPara(uno.email).length, 1);
     });
 
     test("la orden de otro pedido no confirma este ni muestra su enlace", async () => {
@@ -260,6 +316,26 @@ test("una donación se confirma con el aviso de PayPal", async () => {
   await db.donacion.create({ data: { monto: 500, stripeId: "ORDEN-DON" } });
   await avisoPayPal("COMPLETED", "", { orden: "ORDEN-DON" });
   assert.equal((await db.donacion.findUniqueOrThrow({ where: { stripeId: "ORDEN-DON" } })).estado, "COMPLETADO");
+});
+
+test("una donación se reconoce por su identificador, también en el reembolso y el contracargo", async () => {
+  for (const tipo of ["REFUNDED", "REVERSED"]) {
+    assert.equal((await visitante().pedir("/api/donaciones/checkout", { json: { monto: 500 } })).status, 200);
+    const customId = servicios.ordenes.at(-1)!.purchase_units[0].custom_id!;
+    assert.match(customId, /^donacion:/);
+    const estado = async () => (await db.donacion.findUniqueOrThrow({ where: { id: customId.slice("donacion:".length) } })).estado;
+    await avisoPayPal("COMPLETED", customId);
+    assert.equal(await estado(), "COMPLETADO");
+    await avisoPayPal(tipo, customId); // estos avisos no traen el número de la orden
+    assert.equal(await estado(), "CANCELADO", tipo);
+  }
+});
+
+test("al volver de PayPal, una donación con el dinero en revisión no se da por cobrada", async () => {
+  servicios.cobro = { status: "PENDING" };
+  const d = await db.donacion.create({ data: { monto: 500, stripeId: "ORDEN-REVISION" } });
+  await visitante().pedir(`/donar/gracias?donacion_id=${d.id}&token=ORDEN-REVISION`);
+  assert.equal((await db.donacion.findUniqueOrThrow({ where: { id: d.id } })).estado, "PENDIENTE");
 });
 
 test("al volver de PayPal, una donación solo se confirma con su propia orden", async () => {

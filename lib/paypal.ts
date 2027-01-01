@@ -158,7 +158,28 @@ export async function verificarFirmaWebhookPayPal(
   return data.verification_status === "SUCCESS";
 }
 
-export async function capturarOrdenPayPal(orderId: string): Promise<{
+/** Lo que hay que haber cobrado: sale siempre de la base, nunca de la dirección ni del navegador. */
+export interface Precio {
+  montoCentavos: number;
+  moneda: string;
+}
+
+/** true si lo que PayPal dice haber cobrado cubre el precio, en la misma moneda. */
+export function cobroCubre(
+  cobrado: { value?: string; currency_code?: string } | undefined,
+  precio: Precio
+): boolean {
+  return (
+    cobrado?.currency_code === precio.moneda &&
+    Math.round(Number(cobrado.value) * 100) >= precio.montoCentavos
+  );
+}
+
+/**
+ * Cobra la orden. `completado` exige las tres cosas: la orden cerrada, el dinero cobrado (una orden puede
+ * cerrarse con el pago aún en revisión) y que cubra el precio. Si falta alguna, el aviso de PayPal decide después.
+ */
+export async function capturarOrdenPayPal(orderId: string, precio: Precio): Promise<{
   completado: boolean;
   monto: string;
   nombre: string;
@@ -171,6 +192,8 @@ export async function capturarOrdenPayPal(orderId: string): Promise<{
     headers: {
       Authorization: `Bearer ${token}`,
       "Content-Type": "application/json",
+      // Sin esto PayPal puede responder solo con el id y el estado de la orden, sin el detalle del cobro.
+      Prefer: "return=representation",
     },
   });
 
@@ -182,17 +205,23 @@ export async function capturarOrdenPayPal(orderId: string): Promise<{
 
   const data = (await res.json()) as {
     status: string;
-    purchase_units: Array<{
-      payments: { captures: Array<{ amount: { value: string } }> };
+    purchase_units?: Array<{
+      payments?: {
+        captures?: Array<{ status?: string; amount?: { value?: string; currency_code?: string } }>;
+      };
     }>;
     payer?: { name?: { given_name?: string; surname?: string } };
   };
 
-  const monto =
-    data.purchase_units[0]?.payments?.captures[0]?.amount?.value ?? "0";
+  const cobro = data.purchase_units?.[0]?.payments?.captures?.[0];
   const nombre = [data.payer?.name?.given_name, data.payer?.name?.surname]
     .filter(Boolean)
     .join(" ");
 
-  return { completado: data.status === "COMPLETED", monto, nombre };
+  return {
+    completado:
+      data.status === "COMPLETED" && cobro?.status === "COMPLETED" && cobroCubre(cobro.amount, precio),
+    monto: cobro?.amount?.value ?? "0",
+    nombre,
+  };
 }
