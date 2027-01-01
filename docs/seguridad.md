@@ -48,6 +48,10 @@ un proyecto desarrollado con asistencia de IA. Para reportar un problema, ver
 - Almacenamiento: sin escritura anónima; las descargas de pago pasan por el servidor,
   que verifica el acceso antes de entregar el archivo.
 
+### Formularios
+- Las rutas públicas leen el JSON con un único lector y comprueban el tipo de cada campo; una prueba las recorre todas con datos
+  mal formados (decisión 48).
+
 ### Pagos
 - El precio se lee de la base de datos, nunca del cliente.
 - Webhook con **firma verificada** e **idempotencia** por evento; si algo falla, el evento no se da por
@@ -67,7 +71,7 @@ un proyecto desarrollado con asistencia de IA. Para reportar un problema, ver
 - Detección de intentos de manipulación del modelo (*prompt injection*) antes de llegar a él.
 - Corpus restringido por lista blanca; el contenido de pago nunca se indexa.
 - Los patrones de detección tienen pruebas propias, que también vigilan que no bloqueen preguntas académicas.
-- Límites de uso, con un canal de acceso ampliado para el autor mediante tokens de vida corta.
+- Límites de uso por visitante, contados en el sitio sin enviar su dirección al Worker (decisión 48), con un canal de acceso ampliado para el autor mediante tokens de vida corta.
 - No se guarda el texto de las preguntas, salvo que la persona acepte de forma expresa colaborar
   con una (aporte): se verifica en el servidor y en el Worker, caduca y se borra con un código.
 

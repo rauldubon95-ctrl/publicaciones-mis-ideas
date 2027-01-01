@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { checkRateLimitDb, registrarEvento, sanitizarTexto, getIp } from "@/lib/security";
+import { leerCuerpo } from "@/lib/cuerpo";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -104,25 +105,16 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  let body: Record<string, unknown>;
-  try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json({ error: "Solicitud inválida" }, { status: 400 });
-  }
+  const body = await leerCuerpo(req);
+  if (!body) return NextResponse.json({ error: "Solicitud inválida" }, { status: 400 });
 
-  const { publicacionId, autorNombre, contenido, parentId } = body as {
-    publicacionId?: string;
-    autorNombre?: string;
-    contenido?: string;
-    parentId?: string;
-  };
+  const { publicacionId, autorNombre, contenido } = body;
+  const parentId = typeof body.parentId === "string" ? body.parentId : undefined;
 
   if (
-    !publicacionId ||
-    typeof publicacionId !== "string" ||
-    !autorNombre?.trim() ||
-    !contenido?.trim()
+    typeof publicacionId !== "string" || !publicacionId ||
+    typeof autorNombre !== "string" || !autorNombre.trim() ||
+    typeof contenido !== "string" || !contenido.trim()
   ) {
     return NextResponse.json({ error: "Faltan campos requeridos" }, { status: 400 });
   }

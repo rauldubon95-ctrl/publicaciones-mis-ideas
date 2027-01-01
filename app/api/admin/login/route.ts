@@ -4,6 +4,7 @@ import { safeCompare, createSessionToken } from "@/lib/auth";
 import { checkRateLimitDb, registrarEvento, getIp } from "@/lib/security";
 import { prisma } from "@/lib/prisma";
 import { adminPassword, sessionSecret } from "@/lib/secrets";
+import { leerCuerpo } from "@/lib/cuerpo";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -30,17 +31,10 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  let body: unknown;
-  try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json({ error: "Solicitud inválida" }, { status: 400 });
-  }
+  const body = await leerCuerpo(req);
+  if (!body) return NextResponse.json({ error: "Solicitud inválida" }, { status: 400 });
 
-  const clave =
-    typeof (body as Record<string, unknown>).clave === "string"
-      ? (body as Record<string, string>).clave
-      : "";
+  const clave = typeof body.clave === "string" ? body.clave : "";
 
   const password = adminPassword();
   const signingSecret = sessionSecret();

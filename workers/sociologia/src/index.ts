@@ -8,7 +8,7 @@ import { CONTEXTOS_VALIDOS } from "./types";
 import { analizarInyeccion } from "./security";
 import { recuperarDocumentos } from "./retrieval";
 import { extraerFuentesTitulos, esSaludo, esConsultaTrivial } from "./prompts";
-import { checkRateLimit, validarTokenPremium, contarTokens, checkGlobalRateLimit } from "./ratelimit";
+import { checkRateLimit, validarTokenPremium, contarTokens, checkGlobalRateLimit, vieneDelSitio } from "./ratelimit";
 import { emitirEvento, handleTelemetriaRequest } from "./telemetry";
 import { handleEmbedRequest } from "./embed-worker";
 import { SkillRegistry } from "./skills/registry";
@@ -102,8 +102,7 @@ export default {
       return handleSkillRequest(request, env, CORS);
     }
 
-    const traceId =
-      request.headers.get("X-Trace-Id") ?? crypto.randomUUID();
+    const traceId = trazaDe(request);
     const inicioMs = Date.now();
 
     // ── 1. IP ────────────────────────────────────────────────
@@ -126,8 +125,10 @@ export default {
     const esPremium = await validarTokenPremium(tokenHeader, env);
 
     // ── 3. Rate limiting ─────────────────────────────────────
-    if (!esPremium) {
+    let restantes: number | undefined;
+    if (!esPremium && !(await vieneDelSitio(request, env))) {
       const rl = await checkRateLimit(ip, env);
+      restantes = rl.restantes;
       if (!rl.permitido) {
         if (rl.dbError) {
           return resp(
@@ -224,10 +225,7 @@ export default {
         confianza: "baja",
         traceId,
       };
-      if (!esPremium) {
-        const rl = await checkRateLimit(ip, env).catch(() => null);
-        if (rl) sinFuentes.restantes = rl.restantes;
-      }
+      if (restantes !== undefined) sinFuentes.restantes = restantes;
       return resp(sinFuentes, 200, CORS, traceId);
     }
 
@@ -290,14 +288,7 @@ export default {
       return resp({ error: "Error al procesar tu consulta. Inténtalo de nuevo." }, 500, CORS, traceId);
     }
 
-    // ── 12. Rate limit restante ──────────────────────────────
-    let restantes: number | undefined;
-    if (!esPremium) {
-      const rl = await checkRateLimit(ip, env).catch(() => null);
-      restantes = rl?.restantes;
-    }
-
-    // ── 13. Telemetría async ─────────────────────────────────
+    // ── 12. Telemetría async ─────────────────────────────────
     emitirEvento(
       {
         traceId,
@@ -315,7 +306,7 @@ export default {
       env, ctx
     );
 
-    // ── 14. Respuesta ─────────────────────────────────────────
+    // ── 13. Respuesta ─────────────────────────────────────────
     // Si el grounding es muy débil (< 0.4) o el análisis mismo dijo
     // "no tengo información", el array fuentes[] queda vacío para no
     // mostrar al usuario documentos que el asistente realmente no usó.
@@ -340,7 +331,7 @@ async function handleSkillRequest(
   env: Env,
   CORS: Record<string, string>
 ): Promise<Response> {
-  const traceId = request.headers.get("X-Trace-Id") ?? crypto.randomUUID();
+  const traceId = trazaDe(request);
   const ip =
     request.headers.get("CF-Connecting-IP") ??
     request.headers.get("X-Forwarded-For")?.split(",")[0].trim() ??
@@ -349,8 +340,14 @@ async function handleSkillRequest(
   const tokenHeader = request.headers.get("X-Premium-Token");
   const esPremium = await validarTokenPremium(tokenHeader, env);
 
+  if (!(await checkGlobalRateLimit(env))) {
+    return resp({ error: "Servicio temporalmente saturado" }, 503, CORS, traceId);
+  }
+
+  let restantes: number | undefined;
   if (!esPremium) {
     const rl = await checkRateLimit(ip, env);
+    restantes = rl.restantes;
     if (!rl.permitido) {
       return resp(
         { error: "Límite diario alcanzado", mensaje: "Has usado tus consultas gratuitas de hoy.", restantes: 0 },
@@ -400,15 +397,10 @@ async function handleSkillRequest(
       outputFormat: outputFormat as "prose" | "structured" | undefined,
     }, env);
 
-    let restantes: number | undefined;
-    if (!esPremium) {
-      const rl = await checkRateLimit(ip, env).catch(() => null);
-      restantes = rl?.restantes;
-    }
-
     return resp({ ...result, esPremium, traceId, restantes }, 200, CORS, traceId);
   } catch (err) {
-    return resp({ error: String(err) }, 500, CORS, traceId);
+    console.error("[skill]", String(err));
+    return resp({ error: "Error al procesar tu consulta. Inténtalo de nuevo." }, 500, CORS, traceId);
   }
 }
 
@@ -436,6 +428,12 @@ function detectarSkill(pregunta: string): string {
   if (scoreH >= 2 && scoreH > scoreP) return "historical-analysis";
   if (scoreP >= 2 && scoreP > scoreH) return "political-analysis";
   return "sociological-analysis";
+}
+
+// El identificador de traza que manda el cliente se devuelve y se guarda: solo vale si es corto y simple.
+function trazaDe(request: Request): string {
+  const ajeno = request.headers.get("X-Trace-Id");
+  return ajeno && /^[\w-]{1,64}$/.test(ajeno) ? ajeno : crypto.randomUUID();
 }
 
 function resp(

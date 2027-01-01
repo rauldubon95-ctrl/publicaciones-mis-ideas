@@ -47,7 +47,8 @@ explica el diseño que lo respalda.
 ## El asistente de IA y la retroalimentación
 
 - Una pregunta al asistente **no se guarda**. Las métricas que quedan no contienen texto.
-- El proxy `/api/chat` no reenvía la IP ni las cookies del visitante al Worker.
+- El proxy `/api/chat` no reenvía la IP ni las cookies del visitante al Worker, tampoco una huella: las consultas del día se
+  cuentan en el sitio y al Worker solo le llega una firma igual para todos (decisión 48).
 - Tras cada respuesta, 👍/👎 **solo suma un contador anónimo** por día. No viaja texto.
 - Después se *ofrece* colaborar. Guardar la pregunta y la respuesta exige que la persona marque
   una casilla (nunca premarcada) y se verifica **en el servidor**, no solo en la interfaz:

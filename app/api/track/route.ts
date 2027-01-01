@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { huella } from "@/lib/huella";
 import { prisma } from "@/lib/prisma";
 import { checkRateLimitDb, getIp } from "@/lib/security";
+import { leerCuerpo } from "@/lib/cuerpo";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -28,14 +29,10 @@ const VENTANA_MS = 4 * 60 * 60 * 1000;
 export async function POST(req: NextRequest) {
   const ip = getIp(req);
 
-  let body: { tipo?: string; contenidoId?: string; actividad?: boolean; vista?: string };
-  try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json({ ok: false }, { status: 400 });
-  }
+  const body = await leerCuerpo(req);
+  if (!body) return NextResponse.json({ ok: false }, { status: 400 });
   // La señal de actividad lleva su propio límite: no debe gastar el cupo que cuenta visitas.
-  const esActividad = body?.actividad === true;
+  const esActividad = body.actividad === true;
 
   const rate = await checkRateLimitDb(ip, esActividad ? "track-actividad" : "track", {
     maxIntentos: 60,
@@ -54,7 +51,7 @@ export async function POST(req: NextRequest) {
     if (!contenidoId || typeof contenidoId !== "string" || !SAFE_ID_RE.test(contenidoId)) {
       return NextResponse.json({ ok: false }, { status: 400 });
     }
-    if (!["publicacion", "recurso", "comic"].includes(tipo ?? "")) {
+    if (typeof tipo !== "string" || !["publicacion", "recurso", "comic"].includes(tipo)) {
       return NextResponse.json({ ok: false }, { status: 400 });
     }
 

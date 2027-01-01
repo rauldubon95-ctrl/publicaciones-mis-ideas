@@ -3,6 +3,7 @@
 // Compatible con el formato de clave del Worker v1
 // ─────────────────────────────────────────────────────────────
 import type { Env, RateLimitResult } from "./types";
+import { constantTimeEqual, hmacHex } from "./telemetry";
 
 const LIMITE_GRATIS = 5;
 const VENTANA_HORAS = 24;
@@ -12,7 +13,9 @@ export async function checkRateLimit(
   env: Env
 ): Promise<RateLimitResult> {
   const fecha = new Date().toISOString().slice(0, 10);
-  const clave = `rl:${ip}:${fecha}`;
+  // La dirección nunca se guarda en claro: la clave lleva una huella con secreto.
+  const huella = (await hmacHex(`huella-v1:${env.SESSION_SIGNING_SECRET ?? ""}`, `limite:${ip}`)).slice(0, 32);
+  const clave = `rl:${huella}:${fecha}`;
   const ahora = Date.now();
   const resetAt = ahora + VENTANA_HORAS * 3600 * 1000;
 
@@ -37,6 +40,15 @@ export async function checkRateLimit(
     // KV caído: fail-close para el asistente AI
     return { permitido: false, restantes: 0, resetAt, dbError: true };
   }
+}
+
+// El sitio cuenta las consultas de cada visitante antes de llamar (app/api/chat/route.ts) y lo dice con
+// esta firma. Desde aquí todas las del sitio llegan con la dirección de Vercel: contarlas por
+// dirección haría que un visitante gastara las consultas de los demás.
+export async function vieneDelSitio(request: Request, env: Env): Promise<boolean> {
+  const firma = request.headers.get("X-Sitio");
+  if (!firma || !env.D1_SYNC_SECRET) return false;
+  return constantTimeEqual(firma, await hmacHex(env.D1_SYNC_SECRET, "chat-sitio-v1"));
 }
 
 // Valida el token premium del autor: "{hmac}.{jti}.{exp}".

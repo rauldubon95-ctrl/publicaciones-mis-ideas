@@ -12,7 +12,7 @@ import { LIMITE_DESCARGAS, VENTANA_ACCESO_DIAS } from "@/lib/accesoComun";
 import { correoDeVariable, estadoConfiguracion, variablesSinUso } from "@/lib/configEstado";
 import { restaurar } from "@/scripts/restaurar-respaldo";
 import {
-  apagar, arrancar, borrarBase, CLAVE_ADMIN, CLAVE_AVISOS_CORREO, crearBase, destino, esperar, FIRMA_BUENA, registroDelSitio, servicios,
+  apagar, arrancar, borrarBase, CLAVE_ADMIN, CLAVE_ASISTENTE, CLAVE_AVISOS_CORREO, crearBase, destino, esperar, FIRMA_BUENA, registroDelSitio, servicios,
   visitante, type Visitante,
 } from "./entorno";
 
@@ -59,7 +59,7 @@ after(async () => {
   if (db) await apagar(db, "pruebas_sitio");
 });
 beforeEach(() => {
-  servicios.ordenes.length = servicios.capturas.length = servicios.correos.length = 0;
+  servicios.ordenes.length = servicios.capturas.length = servicios.correos.length = servicios.preguntas.length = 0;
   servicios.paypalCaido = servicios.resendCaido = false;
   servicios.estadoCaptura = "COMPLETED";
   servicios.cobro = {};
@@ -881,6 +881,86 @@ describe("Visitas", () => {
   });
 });
 
+describe("Asistente", () => {
+  const preguntar = (quien: Visitante, headers = {}) => quien.pedir("/api/chat", { json: { pregunta: "¿Qué es la hegemonía?" }, headers });
+
+  test("cada visitante tiene sus 5 consultas al día, aunque las pida a la vez, y no gasta las de otros", async () => {
+    const quien = visitante();
+    const r = await Promise.all(Array.from({ length: 20 }, () => preguntar(quien)));
+    const buenas = await Promise.all(r.filter((x) => x.status === 200).map(async (x) => ((await x.json()) as { restantes: number }).restantes));
+    assert.deepEqual(buenas.sort(), [0, 1, 2, 3, 4]);
+    assert.equal(servicios.preguntas.length, 5, "las demás no llegan al asistente");
+    const sexta = await preguntar(quien);
+    assert.equal(sexta.status, 429);
+    assert.match(((await sexta.json()) as { mensaje: string }).mensaje, /Vuelve mañana/);
+    assert.equal((await preguntar(visitante())).status, 200);
+  });
+
+  test("una pregunta mal formada no gasta consultas", async () => {
+    const quien = visitante();
+    for (let i = 0; i < 6; i++) assert.equal((await quien.pedir("/api/chat", { json: { pregunta: " " } })).status, 400);
+    assert.equal(((await (await preguntar(quien)).json()) as { restantes: number }).restantes, 4);
+  });
+
+  test("al asistente le llega la firma del sitio, nunca la dirección de quien pregunta", async () => {
+    await preguntar(visitante(), { "X-Sitio": "inventada", Cookie: "admin_auth=x" });
+    const [{ cabeceras, cuerpo }] = servicios.preguntas;
+    assert.equal(cabeceras["x-sitio"], createHmac("sha256", CLAVE_ASISTENTE).update("chat-sitio-v1").digest("hex"));
+    assert.deepEqual(cuerpo, { pregunta: "¿Qué es la hegemonía?" });
+    assert.ok(!/\b10\.0\.\d+\.\d+/.test(JSON.stringify(cabeceras)));
+    assert.equal(cabeceras.cookie, undefined);
+  });
+
+  test("con un token del autor decide el asistente: el sitio no cuenta ni responde por él", async () => {
+    const quien = visitante();
+    for (let i = 0; i < 7; i++) assert.equal((await preguntar(quien, { "X-Premium-Token": "a.b.c" })).status, 200);
+    assert.ok(servicios.preguntas.every((p) => p.cabeceras["x-sitio"] === undefined && p.cabeceras["x-premium-token"] === "a.b.c"));
+  });
+});
+
+describe("Datos mal formados", () => {
+  const compra = { email: "a@ejemplo.org", nombre: "Ana", website: "" };
+  const CUERPOS: Record<string, Record<string, unknown>> = {
+    "admin/login": { clave: "x" },
+    chat: { pregunta: "¿Qué es el Estado?", contexto: "home" },
+    "chat/feedback": { accion: "valorar", valor: "util" },
+    comentarios: { publicacionId: "art-libre", autorNombre: "Ana", contenido: "Hola a todos", parentId: "no-existe" },
+    comprar: { publicacionId: "art-pago", ...compra },
+    cotizaciones: { nombre: "Ana", correo: "a@ejemplo.org", descripcion: "Necesito una consultoría", organizacion: "Org", servicioId: "no-existe" },
+    "dashboard/comprar": { tableroId: "tab-pago", ...compra },
+    "donaciones/checkout": { monto: 500, nombre: "Ana", correo: "a@ejemplo.org" },
+    "libros/comprar": { libroId: "lib-pago", ...compra },
+    reacciones: { publicacionId: "art-libre", tipo: "UTIL", sessionId: "3f1b6c0e-8a52-4d1f-9c11-0123456789ab" },
+    "recursos/comprar": { recursoId: "rec-pago", ...compra },
+    subscribe: { email: "mal-formado@ejemplo.org", nombre: "Ana" },
+    track: { tipo: "publicacion", contenidoId: "art-libre", actividad: false, vista: "x" },
+    "track/pdf": { publicacionId: "art-libre" },
+  };
+
+  test("están todas las rutas públicas que reciben JSON", () => {
+    const raiz = path.resolve(__dirname, "../app/api");
+    const publicas = (readdirSync(raiz, { recursive: true }) as string[])
+      .filter((f) => path.basename(f) === "route.ts")
+      .filter((f) => /^admin\/login\//.test(f) || !/^(admin|publicaciones)\//.test(f))
+      .filter((f) => /\.json\(\)|leerCuerpo\(/.test(readFileSync(path.join(raiz, f), "utf8").replace(/Res\.json\(\)|res\.json\(\)/g, "")))
+      .map((f) => path.dirname(f));
+    assert.deepEqual(publicas.sort(), Object.keys(CUERPOS).sort());
+  });
+
+  for (const [ruta, bueno] of Object.entries(CUERPOS)) {
+    test(`/api/${ruta} responde con un error claro, no con un fallo`, async () => {
+      await db.rateLimitDb.deleteMany();
+      const raros: unknown[] = [null, [], 5, "x", {}];
+      for (const campo of Object.keys(bueno)) for (const v of [null, 5, {}, ["a"], `${bueno[campo]}\u0000`, "\ud800"]) raros.push({ ...bueno, [campo]: v });
+      for (const json of raros) {
+        const r = await visitante().pedir(`/api/${ruta}`, { json });
+        assert.ok(r.status < 500 || (ruta === "subscribe" && r.status === 503), `${r.status} con ${JSON.stringify(json)}`);
+      }
+      for (const json of [null, [], 5, "x"]) assert.equal((await visitante().pedir(`/api/${ruta}`, { json })).status, 400, JSON.stringify(json));
+    });
+  }
+});
+
 describe("Boletín", () => {
   test("al terminar un artículo se invita a suscribirse; ante el muro de pago, no", async () => {
     const quien = visitante();
@@ -891,9 +971,11 @@ describe("Boletín", () => {
 
   test("suscribirse deja el correo pendiente y envía una confirmación", async () => {
     const email = correoNuevo();
-    assert.equal((await visitante().pedir("/api/subscribe", { json: { email, website: "" } })).status, 200);
+    const nombre = "Premio en https://malo.example";
+    assert.equal((await visitante().pedir("/api/subscribe", { json: { email, nombre, website: "" } })).status, 200);
     assert.equal((await db.subscription.findUniqueOrThrow({ where: { email } })).status, "PENDING");
     assert.equal(correosPara(email).length, 1);
+    assert.ok(!correosPara(email)[0].html?.includes("malo.example"), "no se reenvía texto de un desconocido a una dirección sin confirmar");
   });
 
   const olvidarLimites = () => db.rateLimitDb.deleteMany({ where: { clave: { contains: "/api/subscribe" } } });

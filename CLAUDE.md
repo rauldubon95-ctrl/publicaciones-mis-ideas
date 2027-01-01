@@ -108,6 +108,8 @@ fallo del código.
     ni guardes IPs en claro.
 11. **Valida ids con `/^[a-z0-9-]{1,50}$/i`, no como UUID**: Prisma genera CUID. Ya falló dos
     veces y la métrica quedó en cero sin errores visibles.
+11a. **Toda ruta pública lee el JSON con `leerCuerpo()` (`lib/cuerpo.ts`)** y comprueba el tipo de cada campo; añádela a
+    `CUERPOS` en las pruebas. El límite del asistente (5 al día por visitante) se cuenta en `/api/chat`, no en el Worker (decisión 48).
 12. **Cookies:** `cookies().set()` solo es válido en *Route Handlers* y *Server Actions*,
     nunca al renderizar. Los enlaces `/leer/*` son *Route Handlers* que fijan la cookie
     **en la respuesta de redirección**. En Next 15+, `params` y `cookies()` son asíncronos.

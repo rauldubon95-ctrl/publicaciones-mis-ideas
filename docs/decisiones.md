@@ -454,3 +454,16 @@ las más instructivas.
   solo los campos que llegan.
 - **Filtro del asistente:** los patrones no llevan la bandera `g`, que hace que `.test()` recuerde dónde se quedó entre una
   pregunta y la siguiente. Una prueba comprueba que no bloquee ninguna pregunta del banco de evaluación.
+
+### 48. Las consultas del asistente las cuenta el sitio, no el Worker
+- **Contexto:** el Worker solo ve la dirección de Vercel, igual para todos los visitantes, así que un límite por dirección allí no
+  distingue a nadie. Enviarle la del visitante, o una huella, contradiría el aviso de privacidad.
+- **Decisión:** `/api/chat` cuenta 5 consultas cada 24 horas por visitante con `checkRateLimitDb()`, que ya guarda solo huellas y las
+  borra. Al Worker le llega una firma (`X-Sitio`, con `D1_SYNC_SECRET`) que dice «esta pregunta ya pasó por el límite». Sin firma
+  válida, el Worker aplica el suyo por dirección, también guardada como huella.
+- **Cada consulta cuenta una vez.** Antes contaba dos: las 5 anunciadas eran unas 3. Puede subir un poco el consumo de Workers AI.
+- **Orden de despliegue:** da igual cuál se publique primero; mientras falte uno, rige el límite por dirección.
+- **Confirmación del boletín sin nombre:** quien llena el formulario puede no ser el dueño del correo, y lo que escriba no debe
+  llegarle a un desconocido con el remitente del sitio. El nombre se usa a partir de que la persona confirma.
+- **Formularios:** toda ruta pública lee el JSON con `leerCuerpo()` (`lib/cuerpo.ts`) y comprueba el tipo de cada campo. Una prueba
+  recorre todas con datos mal formados y falla si aparece una ruta nueva sin incluir.

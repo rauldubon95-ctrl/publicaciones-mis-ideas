@@ -7,6 +7,7 @@ import {
   sanitizarTexto,
   getIp,
 } from "@/lib/security";
+import { leerCuerpo } from "@/lib/cuerpo";
 
 const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,255}\.[^\s@]{2,}$/;
 const HONEYPOT_FIELD = "website";
@@ -35,12 +36,8 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  let body: Record<string, unknown>;
-  try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json({ error: "Formato inválido." }, { status: 400 });
-  }
+  const body = await leerCuerpo(req);
+  if (!body) return NextResponse.json({ error: "Formato inválido." }, { status: 400 });
 
   // Honeypot anti-bot: el campo debe estar vacío en envíos humanos
   if (body[HONEYPOT_FIELD]) {

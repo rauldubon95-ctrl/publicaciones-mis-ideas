@@ -52,6 +52,8 @@ export const servicios = {
   ordenes: [] as OrdenPayPal[],
   capturas: [] as string[],
   correos: [] as Correo[],
+  /** Lo que el sitio le envía al asistente. */
+  preguntas: [] as { cabeceras: http.IncomingHttpHeaders; cuerpo: unknown }[],
   llamadasPaypalReal: 0,
   paypalCaido: false,
   resendCaido: false,
@@ -63,6 +65,7 @@ export const servicios = {
   archivoIlegible: "",
 };
 export const FIRMA_BUENA = "firma-buena";
+export const CLAVE_ASISTENTE = "clave-solo-de-prueba-del-asistente";
 export const CLAVE_AVISOS_CORREO = `whsec_${Buffer.from("clave-solo-de-prueba-0123456789").toString("base64")}`;
 let numeroDeOrden = 0;
 const montoDeOrden = new Map<string, { currency_code: string; value: string }>();
@@ -113,6 +116,10 @@ const falsos = http.createServer(async (req, res) => {
       montoDeOrden.set(id, orden.purchase_units[0].amount);
       return json(201, { id, links: [{ rel: "payer-action", href: `https://www.sandbox.paypal.com/pagar/${id}` }] });
     }
+  }
+  if (ruta === "/asistente") {
+    servicios.preguntas.push({ cabeceras: req.headers, cuerpo: JSON.parse(texto) });
+    return json(200, { respuesta: "Respuesta de prueba", fuentes: [], esPremium: false });
   }
   if (ruta === "/resend/emails") {
     if (servicios.resendCaido) return json(500, { name: "internal_server_error", message: "caído", statusCode: 500 });
@@ -188,8 +195,8 @@ export async function arrancar(esquema: string): Promise<PrismaClient> {
       SUPABASE_URL: dirFalsos,
       NEXT_PUBLIC_SUPABASE_URL: dirFalsos,
       SUPABASE_SERVICE_ROLE_KEY: "llave-de-prueba",
-      WORKER_URL: "",
-      D1_SYNC_SECRET: "",
+      WORKER_URL: `${dirFalsos}/asistente`,
+      D1_SYNC_SECRET: CLAVE_ASISTENTE,
     } as NodeJS.ProcessEnv,
     stdio: "pipe",
   });

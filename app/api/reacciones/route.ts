@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { checkRateLimitDb, registrarEvento, getIp } from "@/lib/security";
+import { leerCuerpo } from "@/lib/cuerpo";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -41,26 +42,15 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Demasiadas solicitudes" }, { status: 429 });
   }
 
-  let body: Record<string, unknown>;
-  try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json({ error: "Solicitud inválida" }, { status: 400 });
-  }
+  const body = await leerCuerpo(req);
+  if (!body) return NextResponse.json({ error: "Solicitud inválida" }, { status: 400 });
 
-  const { publicacionId, tipo, sessionId } = body as {
-    publicacionId?: string;
-    tipo?: string;
-    sessionId?: string;
-  };
+  const { publicacionId, tipo, sessionId } = body;
 
   if (
-    !publicacionId ||
-    typeof publicacionId !== "string" ||
-    !sessionId ||
-    typeof sessionId !== "string" ||
-    !UUID_RE.test(sessionId) ||
-    !tipo ||
+    typeof publicacionId !== "string" || !publicacionId ||
+    typeof sessionId !== "string" || !UUID_RE.test(sessionId) ||
+    typeof tipo !== "string" ||
     !TIPOS_VALIDOS.includes(tipo)
   ) {
     return NextResponse.json({ error: "Parámetros inválidos" }, { status: 400 });

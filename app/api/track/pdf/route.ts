@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { checkRateLimitDb, getIp } from "@/lib/security";
 import { isAdminAuthorized } from "@/lib/adminAuth";
+import { leerCuerpo } from "@/lib/cuerpo";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +23,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: false }, { status: 429 });
     }
 
-    const { publicacionId } = (await req.json()) as { publicacionId?: string };
+    const publicacionId = (await leerCuerpo(req))?.publicacionId;
     if (!publicacionId || typeof publicacionId !== "string" || !ID_RE.test(publicacionId)) {
       return NextResponse.json({ ok: false }, { status: 400 });
     }

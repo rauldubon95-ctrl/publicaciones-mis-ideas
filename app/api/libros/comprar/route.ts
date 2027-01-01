@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { crearOrdenPayPal } from "@/lib/paypal";
 import { checkRateLimitDb, registrarEvento, getIp } from "@/lib/security";
+import { leerCuerpo } from "@/lib/cuerpo";
 
 const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,255}\.[^\s@]{2,}$/;
 
@@ -20,10 +21,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Demasiados intentos. Espera un momento." }, { status: 429 });
   }
 
-  let body: Record<string, unknown>;
-  try { body = await req.json(); } catch {
-    return NextResponse.json({ error: "Formato inválido." }, { status: 400 });
-  }
+  const body = await leerCuerpo(req);
+  if (!body) return NextResponse.json({ error: "Formato inválido." }, { status: 400 });
 
   if (body.website) return NextResponse.json({ ok: true }); // honeypot
 

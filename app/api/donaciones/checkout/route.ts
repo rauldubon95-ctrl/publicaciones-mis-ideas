@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { crearOrdenPayPal } from "@/lib/paypal";
 import { checkRateLimitDb, registrarEvento, getIp } from "@/lib/security";
+import { leerCuerpo } from "@/lib/cuerpo";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -26,12 +27,8 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  let body: Record<string, unknown>;
-  try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json({ error: "Formato inválido." }, { status: 400 });
-  }
+  const body = await leerCuerpo(req);
+  if (!body) return NextResponse.json({ error: "Formato inválido." }, { status: 400 });
 
   // Honeypot anti-bot — el campo debe llegar vacío en envíos humanos
   if (body.website) {

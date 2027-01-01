@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { checkRateLimitDb, registrarEvento, getIp } from "@/lib/security";
 import { enviarConfirmacion } from "@/lib/resend";
 import { TOPE_DIARIO_RESEND } from "@/lib/notificaciones";
+import { leerCuerpo } from "@/lib/cuerpo";
 
 // Cada alta envía un correo a la dirección que alguien escribió, sea suya o no.
 const DIA_MS = 24 * 60 * 60 * 1000;
@@ -30,12 +31,8 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  let body: Record<string, unknown>;
-  try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json({ error: "Formato inválido." }, { status: 400 });
-  }
+  const body = await leerCuerpo(req);
+  if (!body) return NextResponse.json({ error: "Formato inválido." }, { status: 400 });
 
   // Honeypot anti-bot: campo oculto debe estar vacío
   if (body.website) {
@@ -88,7 +85,7 @@ export async function POST(req: NextRequest) {
     update: { nombre: nombre ?? undefined, status: "PENDING", token, confirmedAt: null, unsubscribedAt: null },
   });
 
-  await enviarConfirmacion(email, token, nombre);
+  await enviarConfirmacion(email, token);
 
   return NextResponse.json({ ok: true });
 }

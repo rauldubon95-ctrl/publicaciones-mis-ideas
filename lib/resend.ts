@@ -80,11 +80,12 @@ function baseLayout(contenido: string): string {
 </html>`;
 }
 
-export function htmlConfirmacion(token: string, nombre?: string | null): string {
+// Sin el nombre: quien llenó el formulario puede no ser el dueño del correo, y lo que escribió ahí
+// llegaría a un desconocido con el remitente del sitio. Se usa a partir de que confirma.
+export function htmlConfirmacion(token: string): string {
   const url = `${BASE_URL}/api/subscribe/confirm?token=${encodeURIComponent(token)}`;
-  const saludo = nombre ? `Hola <strong>${escapeHtml(nombre)}</strong>,` : "Hola,";
   return baseLayout(`
-    <p style="font-size:16px;color:#3f3f46;margin:0 0 16px;">${saludo}</p>
+    <p style="font-size:16px;color:#3f3f46;margin:0 0 16px;">Hola,</p>
     <p style="font-size:15px;line-height:1.7;color:#3f3f46;margin:0 0 24px;">
       Gracias por suscribirte. Solo falta un paso: confirma tu correo para empezar a recibir
       una notificación cada vez que publique algo nuevo.
@@ -473,8 +474,7 @@ export function htmlNotificacionDonacion(
 
 export async function enviarConfirmacion(
   email: string,
-  token: string,
-  nombre?: string | null
+  token: string
 ): Promise<boolean> {
   if (!process.env.RESEND_API_KEY) return false;
   try {
@@ -482,7 +482,7 @@ export async function enviarConfirmacion(
       from: FROM,
       to: email,
       subject: "Confirma tu suscripción — Raúl Dubón",
-      html: htmlConfirmacion(token, nombre),
+      html: htmlConfirmacion(token),
     });
     return !error;
   } catch {

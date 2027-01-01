@@ -1,7 +1,10 @@
+import { createHmac } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { fetchConTimeout } from "@/lib/timeout";
 import { checkRateLimitDb, getIp, registrarEvento } from "@/lib/security";
 import { workerUrl } from "@/lib/workerUrl";
+import { d1SyncSecret } from "@/lib/secrets";
+import { leerCuerpo } from "@/lib/cuerpo";
 
 // Proxy server-side al Worker de IA. El frontend llama a /api/chat en vez de
 // contactar al Worker directamente, evitando exponer la URL del Worker en el
@@ -15,6 +18,9 @@ const CONTEXTOS_VALIDOS = new Set([
   "libro",
   "donacion",
 ]);
+
+// Consultas gratuitas por visitante cada 24 horas.
+const CONSULTAS_POR_DIA = 5;
 
 export async function POST(req: NextRequest) {
   const ip = getIp(req);
@@ -44,29 +50,22 @@ export async function POST(req: NextRequest) {
   }
 
   // Parsear y validar el body.
-  let body: unknown;
-  try {
-    body = await req.json();
-  } catch {
+  const body = await leerCuerpo(req);
+  if (!body) {
     return NextResponse.json(
       { error: "Cuerpo de la solicitud inválido." },
       { status: 400 }
     );
   }
 
-  if (
-    typeof body !== "object" ||
-    body === null ||
-    !("pregunta" in body) ||
-    typeof (body as Record<string, unknown>).pregunta !== "string"
-  ) {
+  if (typeof body.pregunta !== "string") {
     return NextResponse.json(
       { error: "El campo 'pregunta' es obligatorio y debe ser texto." },
       { status: 400 }
     );
   }
 
-  const pregunta = ((body as Record<string, unknown>).pregunta as string).trim();
+  const pregunta = body.pregunta.trim();
   if (!pregunta || pregunta.length > 2000) {
     return NextResponse.json(
       { error: "La pregunta debe tener entre 1 y 2000 caracteres." },
@@ -77,7 +76,7 @@ export async function POST(req: NextRequest) {
   // Construir el payload para el Worker: solo los campos esperados.
   const workerBody: Record<string, unknown> = { pregunta };
 
-  const rawContexto = (body as Record<string, unknown>).contexto;
+  const rawContexto = body.contexto;
   if (typeof rawContexto === "string" && CONTEXTOS_VALIDOS.has(rawContexto)) {
     workerBody.contexto = rawContexto;
   }
@@ -87,10 +86,36 @@ export async function POST(req: NextRequest) {
     "Content-Type": "application/json",
   };
 
-  // Pasar X-Premium-Token si el cliente lo envió (auth de admin sin límite).
+  // Con el token del autor decide el Worker, que es quien lo valida. Para los demás, las consultas del día se
+  // cuentan aquí: el Worker solo ve la dirección de Vercel, igual para todos, y el aviso de privacidad promete
+  // no enviarle la del visitante. La firma le dice que la pregunta ya pasó por este límite.
   const premiumToken = req.headers.get("X-Premium-Token");
+  let restantes: number | undefined;
   if (premiumToken) {
     workerHeaders["X-Premium-Token"] = premiumToken;
+  } else {
+    const dia = await checkRateLimitDb(ip, "/api/chat:dia", {
+      maxIntentos: CONSULTAS_POR_DIA,
+      ventanaMs: 24 * 60 * 60 * 1000,
+      failBehavior: "close",
+    });
+    if (dia.dbError) {
+      return NextResponse.json({ error: "El asistente no está disponible por ahora." }, { status: 503 });
+    }
+    if (!dia.permitido) {
+      return NextResponse.json(
+        {
+          error: "Límite diario alcanzado",
+          mensaje: `Has usado tus ${CONSULTAS_POR_DIA} consultas gratuitas de hoy. Vuelve mañana.`,
+          restantes: 0,
+          esPremium: false,
+        },
+        { status: 429 }
+      );
+    }
+    restantes = CONSULTAS_POR_DIA - dia.contador;
+    const secreto = d1SyncSecret();
+    if (secreto) workerHeaders["X-Sitio"] = createHmac("sha256", secreto).update("chat-sitio-v1").digest("hex");
   }
 
   try {
@@ -107,7 +132,8 @@ export async function POST(req: NextRequest) {
     const data = await workerRes.json();
 
     // Devolver la respuesta del Worker con el mismo status code.
-    return NextResponse.json(data, { status: workerRes.status });
+    const conCuenta = workerRes.ok && restantes !== undefined ? { ...data, restantes } : data;
+    return NextResponse.json(conCuenta, { status: workerRes.status });
   } catch (err) {
     console.error("[chat-proxy] Error conectando al Worker:", err);
     return NextResponse.json(

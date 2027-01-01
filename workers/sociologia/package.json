@@ -8,6 +8,9 @@
     "deploy": "wrangler deploy",
     "type-check": "tsc --noEmit"
   },
+  "overrides": {
+    "ws": "^8.23.4"
+  },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20260825.1",
     "typescript": "^5.4.5",

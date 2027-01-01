@@ -3,6 +3,7 @@ import { fetchConTimeout } from "@/lib/timeout";
 import { checkRateLimitDb, getIp, registrarEvento } from "@/lib/security";
 import { workerUrl } from "@/lib/workerUrl";
 import { AVISO_VERSION, LIMITES_APORTE } from "@/lib/privacidadConfig";
+import { leerCuerpo } from "@/lib/cuerpo";
 
 export const dynamic = "force-dynamic";
 
@@ -40,14 +41,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Demasiadas solicitudes. Inténtalo en unos minutos." }, { status: 429 });
   }
 
-  let body: Record<string, unknown>;
-  try {
-    const crudo = await req.json();
-    if (typeof crudo !== "object" || crudo === null || Array.isArray(crudo)) throw new Error("forma");
-    body = crudo as Record<string, unknown>;
-  } catch {
-    return NextResponse.json({ error: "Solicitud inválida." }, { status: 400 });
-  }
+  const body = await leerCuerpo(req);
+  if (!body) return NextResponse.json({ error: "Solicitud inválida." }, { status: 400 });
 
   let ruta: string;
   let payload: Record<string, unknown>;
