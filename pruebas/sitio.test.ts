@@ -10,6 +10,7 @@ import JSZip from "jszip";
 import { Prisma, type PrismaClient } from "@prisma/client";
 import { LIMITE_DESCARGAS, VENTANA_ACCESO_DIAS } from "@/lib/accesoComun";
 import { correoDeVariable, estadoConfiguracion, variablesSinUso } from "@/lib/configEstado";
+import { htmlNuevaPublicacion, htmlNuevaSerie } from "@/lib/resend";
 import { restaurar } from "@/scripts/restaurar-respaldo";
 import {
   apagar, arrancar, borrarBase, CLAVE_ADMIN, CLAVE_ASISTENTE, CLAVE_AVISOS_CORREO, crearBase, destino, esperar, FIRMA_BUENA, registroDelSitio, servicios,
@@ -102,7 +103,7 @@ async function comprar(p: Producto, extra: Record<string, unknown> = {}) {
 function avisoPayPal(
   tipo: string,
   customId: string,
-  { firma = FIRMA_BUENA, id = `EV-${++serie}`, orden = "", monto = "", moneda = "USD" } = {},
+  { firma = FIRMA_BUENA, id = `EV-${++serie}`, orden = "", monto = "", devuelto = "", moneda = "USD" } = {},
 ) {
   const centavos = PRODUCTOS.find((p) => customId.startsWith(p.prefijo))?.centavos ?? 500;
   return visitante().pedir("/api/donaciones/webhook", {
@@ -112,6 +113,7 @@ function avisoPayPal(
         ...(customId && { custom_id: customId }),
         amount: { value: monto || (centavos / 100).toFixed(2), currency_code: moneda },
         ...(orden && { supplementary_data: { related_ids: { order_id: orden } } }),
+        ...(devuelto && { seller_payable_breakdown: { total_refunded_amount: { value: devuelto, currency_code: moneda } } }),
       },
     },
     headers: {
@@ -304,6 +306,26 @@ for (const p of PRODUCTOS) {
       assert.match(destino(await visitante().pedir(p.leer + pedido.tokenAcceso)), /acceso=invalido/);
     });
 
+    test("un reembolso parcial conserva el acceso; cuando lo devuelto llega al precio, se cierra", async () => {
+      const { pedido } = await conCompra(p);
+      const aviso = (monto: string, devuelto = "") => avisoPayPal("REFUNDED", p.prefijo + pedido.id, { monto, devuelto });
+      const precio = (p.centavos / 100).toFixed(2);
+      await aviso("1.00", "1.00");
+      await aviso("1.00"); // sin el total, cuenta lo que dice el propio aviso
+      assert.equal(await estadoDe(p, pedido.id), "COMPLETADO");
+      assert.equal(destino(await visitante().pedir(p.leer + pedido.tokenAcceso)), p.ficha);
+      await aviso("1.00", precio);
+      assert.equal(await estadoDe(p, pedido.id), "CANCELADO");
+    });
+
+    test("un reembolso que no se entiende cierra el acceso", async () => {
+      for (const datos of [{ monto: "x" }, { monto: "1.00", moneda: "EUR" }]) {
+        const { pedido } = await conCompra(p);
+        await avisoPayPal("REFUNDED", p.prefijo + pedido.id, datos);
+        assert.equal(await estadoDe(p, pedido.id), "CANCELADO", JSON.stringify(datos));
+      }
+    });
+
     test("el enlace deja una cookie protegida", async () => {
       const { entrada } = await conCompra(p);
       const cookie = entrada.headers.getSetCookie().join("\n");
@@ -333,6 +355,10 @@ test("una donación se reconoce por su identificador, también en el reembolso y
     const estado = async () => (await db.donacion.findUniqueOrThrow({ where: { id: customId.slice("donacion:".length) } })).estado;
     await avisoPayPal("COMPLETED", customId);
     assert.equal(await estado(), "COMPLETADO");
+    if (tipo === "REFUNDED") {
+      await avisoPayPal(tipo, customId, { monto: "2.00", devuelto: "2.00" });
+      assert.equal(await estado(), "COMPLETADO", "devolver una parte no anula la donación");
+    }
     await avisoPayPal(tipo, customId); // estos avisos no traen el número de la orden
     assert.equal(await estado(), "CANCELADO", tipo);
   }
@@ -449,6 +475,15 @@ describe("Acceso", () => {
       }
     }
     assert.match(await (await quien.pedir("/publicaciones/articulo-de-pago")).text(), /3\.00/);
+  });
+
+  test("el buscador no revela qué dice un texto de pago, pero sí lo encuentra por su título", async () => {
+    const encuentra = async (q: string, slug: string) =>
+      (await (await visitante().pedir(`/publicaciones?q=${encodeURIComponent(q)}`)).text()).includes(`/publicaciones/${slug}`);
+    assert.equal(await encuentra("FRASE-QUE-SOLO-LEE", "articulo-de-pago"), false);
+    assert.equal(await encuentra("artículo FRASE-QUE-SOLO-LEE", "articulo-de-pago"), false);
+    assert.equal(await encuentra("artículo de pago", "articulo-de-pago"), true);
+    assert.equal(await encuentra("abierto para todo el mundo", "articulo-libre"), true, "los textos abiertos se buscan completos");
   });
 
   test("un borrador no muestra ni el título a quien adivina su dirección", async () => {
@@ -976,6 +1011,32 @@ describe("Boletín", () => {
     assert.equal((await db.subscription.findUniqueOrThrow({ where: { email } })).status, "PENDING");
     assert.equal(correosPara(email).length, 1);
     assert.ok(!correosPara(email)[0].html?.includes("malo.example"), "no se reenvía texto de un desconocido a una dirección sin confirmar");
+  });
+
+  test("abrir el enlace de baja no da de baja: hay que pulsar el botón", async () => {
+    const estado = async (email: string) => (await db.subscription.findUniqueOrThrow({ where: { email } })).status;
+    const { email, token } = await db.subscription.create({ data: { email: correoNuevo(), status: "ACTIVE" } });
+    const pagina = `/suscribir/cancelar?token=${token}`;
+    for (const html of [htmlNuevaPublicacion("T", "R", "s", token), htmlNuevaSerie({ titulo: "T", descripcion: "D", slug: "s", cantidad: 2, unidadPlural: "capítulos" }, token)]) {
+      assert.ok(html.includes(pagina) && !html.includes("/api/subscribe/unsubscribe"));
+    }
+    // Los correos ya enviados llevan el enlace anterior.
+    assert.equal(destino(await visitante().pedir(`/api/subscribe/unsubscribe?token=${token}`)), pagina);
+    const html = await (await visitante().pedir(pagina)).text();
+    assert.match(html, /<form[^>]*method="post"[^>]*>/i);
+    assert.ok(html.includes('action="/api/subscribe/unsubscribe"') && html.includes(`value="${token}"`));
+    assert.match(html, /<meta name="robots" content="noindex/);
+    assert.equal(await estado(email), "ACTIVE");
+
+    const pulsar = (body?: BodyInit) => visitante().pedir("/api/subscribe/unsubscribe", { method: "POST", body });
+    for (const malo of [new URLSearchParams({ token: "otro" }), new URLSearchParams(), "basura", undefined]) {
+      assert.equal(destino(await pulsar(malo)), "/suscribir/cancelado");
+    }
+    assert.equal(await estado(email), "ACTIVE");
+    const r = await pulsar(new URLSearchParams({ token }));
+    assert.equal(r.status, 303);
+    assert.equal(destino(r), "/suscribir/cancelado");
+    assert.equal(await estado(email), "UNSUBSCRIBED");
   });
 
   const olvidarLimites = () => db.rateLimitDb.deleteMany({ where: { clave: { contains: "/api/subscribe" } } });

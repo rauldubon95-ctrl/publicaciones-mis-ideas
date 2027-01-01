@@ -45,6 +45,8 @@ interface PayPalWebhookEvent {
     // custom_id puede estar a nivel de captura O dentro de purchase_units;
     // cuando va a nivel de orden suele aparecer aquí.
     custom_id?: string;
+    // Solo en un reembolso: todo lo devuelto de ese cobro hasta la fecha.
+    seller_payable_breakdown?: { total_refunded_amount?: { value?: string; currency_code?: string } };
     supplementary_data?: {
       related_ids?: { order_id?: string };
     };
@@ -143,6 +145,8 @@ export async function POST(req: NextRequest) {
         }
         break;
       case "PAYMENT.CAPTURE.REFUNDED":
+        if (await esReembolsoParcial(event, customId)) break;
+      // falls through
       case "PAYMENT.CAPTURE.REVERSED": // PayPal devolvió el dinero por su cuenta (contracargo o disputa)
         if (esCompraContenido) {
           await marcarPedidoPorCustomId(customId, "CANCELADO");
@@ -169,6 +173,28 @@ export async function POST(req: NextRequest) {
   }
 
   return NextResponse.json({ ok: true });
+}
+
+/** Precio guardado del pedido o la donación a la que se refiere el aviso. */
+async function precioDelAviso(event: PayPalWebhookEvent, customId: string): Promise<Precio | null> {
+  const buscar = { where: { id: customId.slice(customId.indexOf(":") + 1) }, select: { montoCentavos: true, moneda: true } };
+  if (customId.startsWith(PREFIJO_CONTENIDO)) return prisma.pedidoContenido.findUnique(buscar);
+  if (customId.startsWith(PREFIJO_LIBRO)) return prisma.pedidoLibro.findUnique(buscar);
+  if (customId.startsWith(PREFIJO_RECURSO)) return prisma.pedidoRecurso.findUnique(buscar);
+  if (customId.startsWith(PREFIJO_DASHBOARD)) return prisma.pedidoDashboard.findUnique(buscar);
+  const cual = donacionDelAviso(event);
+  const d = cual && (await prisma.donacion.findUnique({ where: cual, select: { monto: true, moneda: true } }));
+  return d ? { montoCentavos: d.monto, moneda: d.moneda } : null;
+}
+
+/** Devolver una parte no anula la compra. Ante un monto que no se entiende, el reembolso se toma como completo. */
+async function esReembolsoParcial(event: PayPalWebhookEvent, customId: string): Promise<boolean> {
+  const devuelto = event.resource?.seller_payable_breakdown?.total_refunded_amount ?? event.resource?.amount;
+  const precio = await precioDelAviso(event, customId);
+  return (
+    !!precio && devuelto?.currency_code === precio.moneda &&
+    Math.round(Number(devuelto.value) * 100) < precio.montoCentavos
+  );
 }
 
 /** La donación del aviso: por su identificador o, en las anteriores a usarlo, por el número de la orden. */

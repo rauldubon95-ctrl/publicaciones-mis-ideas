@@ -467,3 +467,13 @@ las más instructivas.
   llegarle a un desconocido con el remitente del sitio. El nombre se usa a partir de que la persona confirma.
 - **Formularios:** toda ruta pública lee el JSON con `leerCuerpo()` (`lib/cuerpo.ts`) y comprueba el tipo de cada campo. Una prueba
   recorre todas con datos mal formados y falla si aparece una ruta nueva sin incluir.
+
+### 49. Abrir un enlace no da de baja, un reembolso parcial no cierra y el buscador no revela
+- **Baja del boletín:** el enlace del correo lleva a `/suscribir/cancelar`, con un botón que envía un formulario. Algunos antivirus
+  abren solos los enlaces de cada mensaje y podían dar de baja a quien no lo pidió. Los enlaces de correos anteriores siguen sirviendo.
+- **Confirmar la suscripción** sigue siendo un solo clic: pedir otro haría que se perdieran altas de buena fe.
+- **Reembolso parcial:** no cierra el acceso ni anula la donación; se cierra cuando lo devuelto llega al precio. PayPal dice el total en
+  `seller_payable_breakdown.total_refunded_amount`. Un monto que no se entiende se toma como reembolso completo, y un
+  contracargo cierra siempre. El monto de una donación devuelta en parte no se descuenta de los totales del panel.
+- **Buscador:** en los textos de pago busca por título, resumen y etiquetas, no por el cuerpo. **Costo aceptado:** quien busque una
+  palabra que solo está dentro de un texto de pago no lo encontrará.

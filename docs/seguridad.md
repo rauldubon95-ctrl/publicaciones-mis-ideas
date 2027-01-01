@@ -58,7 +58,7 @@ un proyecto desarrollado con asistencia de IA. Para reportar un problema, ver
   procesado y PayPal lo reenvía (decisión 36).
 - La página de regreso solo captura la orden que el servidor guardó en ese mismo pedido.
 - Un pago completa un pedido solo si coinciden la orden, la moneda y el monto, y el dinero ya está cobrado. Un reembolso o
-  un contracargo cierran el acceso (decisión 46).
+  un contracargo cierran el acceso (decisión 46); un reembolso parcial, no (decisión 49).
 - Accesos con caducidad y, para descargas, tope por pedido; enlaces de acceso de un solo
   propósito enviados al correo del comprador.
 

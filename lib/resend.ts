@@ -117,7 +117,7 @@ export function htmlNuevaPublicacion(
   nombre?: string | null
 ): string {
   const articuloUrl = `${BASE_URL}/publicaciones/${encodeURIComponent(slug)}`;
-  const unsubscribeUrl = `${BASE_URL}/api/subscribe/unsubscribe?token=${encodeURIComponent(token)}`;
+  const unsubscribeUrl = `${BASE_URL}/suscribir/cancelar?token=${encodeURIComponent(token)}`;
   const saludo = nombre ? `Hola <strong>${escapeHtml(nombre)}</strong>,` : "Hola,";
   return baseLayout(`
     <p style="font-size:16px;color:#3f3f46;margin:0 0 16px;">${saludo}</p>
@@ -169,7 +169,7 @@ export function htmlNuevaSerie(
   nombre?: string | null
 ): string {
   const serieUrl = `${BASE_URL}/series/${encodeURIComponent(serie.slug)}`;
-  const unsubscribeUrl = `${BASE_URL}/api/subscribe/unsubscribe?token=${encodeURIComponent(token)}`;
+  const unsubscribeUrl = `${BASE_URL}/suscribir/cancelar?token=${encodeURIComponent(token)}`;
   const saludo = nombre ? `Hola <strong>${escapeHtml(nombre)}</strong>,` : "Hola,";
   return baseLayout(`
     <p style="font-size:16px;color:#3f3f46;margin:0 0 16px;">${saludo}</p>
@@ -272,7 +272,7 @@ function fechaCorta(valor?: Date | string | null): string {
 }
 
 export function htmlComunicadoPublicaciones(op: OpcionesComunicado): string {
-  const unsubscribeUrl = `${BASE_URL}/api/subscribe/unsubscribe?token=${encodeURIComponent(op.token)}`;
+  const unsubscribeUrl = `${BASE_URL}/suscribir/cancelar?token=${encodeURIComponent(op.token)}`;
   const saludo = op.nombre ? `Hola <strong>${escapeHtml(op.nombre)}</strong>,` : "Hola,";
   const parrafos = op.parrafos
     .map(
@@ -329,7 +329,7 @@ export function textoComunicadoPublicaciones(op: OpcionesComunicado): string {
     "— Raúl",
     "",
     "Recibiste este correo porque te suscribiste en rauldubon.org.",
-    `Cancelar suscripción: ${BASE_URL}/api/subscribe/unsubscribe?token=${encodeURIComponent(op.token)}`
+    `Cancelar suscripción: ${BASE_URL}/suscribir/cancelar?token=${encodeURIComponent(op.token)}`
   );
   return lineas.join("\n");
 }

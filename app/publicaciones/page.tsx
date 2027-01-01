@@ -51,7 +51,7 @@ export default async function PublicacionesPage({
   // ni consultas de varias palabras). Ahora divide la consulta en palabras y
   // exige que CADA palabra aparezca en al menos uno de los campos buscados
   // (AND entre palabras, OR entre campos: titulo, resumen, contenido y
-  // etiquetas). `contenido` incluye el cuerpo del artículo.
+  // etiquetas). `contenido` incluye el cuerpo de los artículos abiertos.
   const palabras = q.split(/\s+/).filter((p) => p.length >= 2).slice(0, 6);
 
   const where = {
@@ -61,7 +61,8 @@ export default async function PublicacionesPage({
         OR: [
           { titulo: { contains: palabra, mode: "insensitive" as const } },
           { resumen: { contains: palabra, mode: "insensitive" as const } },
-          { contenido: { contains: palabra, mode: "insensitive" as const } },
+          // El cuerpo de un texto de pago no se busca: aparecer o no en los resultados diría qué contiene.
+          { esPremium: false, contenido: { contains: palabra, mode: "insensitive" as const } },
           {
             etiquetas: {
               some: {
